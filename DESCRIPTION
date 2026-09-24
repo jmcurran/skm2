@@ -8,13 +8,14 @@ Description: Implements the Scott-Knott Modification 2 (SKM2) divisive
     algorithm for grouping recovered glass fragments by refractive index,
     as described by Triggs, Curran, Buckleton and Walsh (1997)
     <doi:10.1016/S0379-0738(96)02037-3>. Also provides tools to regenerate
-    the table of critical values by simulation.
+    the table of critical values by simulation, and a 'shiny' app for
+    interactive grouping.
 License: GPL (>= 3)
 Encoding: UTF-8
 LazyData: true
 Depends: R (>= 4.0.0)
 Imports: graphics, grDevices, parallel, stats, tools, utils
-Suggests: testthat (>= 3.0.0), cli, devtools, usethis, withr
+Suggests: testthat (>= 3.0.0), cli, devtools, readxl, shiny, usethis, withr
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
 Config/roxygen2/version: 8.0.0

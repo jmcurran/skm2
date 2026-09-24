@@ -1,0 +1,23 @@
+test_that("fitCalibration recovers a known line", {
+  temp = c(60, 75, 90, 105)
+  cal = fitCalibration(temp, 1.54 - 2.5e-4 * temp + c(1, -1, -1, 1) * 1e-6)
+  expect_equal(cal$intercept, 1.54)
+  expect_equal(cal$slope, -2.5e-4)
+  expect_equal(applyCalibration(80, cal), 1.54 - 2.5e-4 * 80)
+  expect_match(formatCalibration(cal), "R\u00b2")
+  expect_error(fitCalibration(1:3, 1:2), "same number")
+  expect_error(fitCalibration(c(1, 1), c(1.5, 1.6)), "At least two")
+})
+
+test_that("calibrations can be saved, read and deleted", {
+  path = file.path(withr::local_tempdir(), "sub", "cal.rds")
+  expect_equal(readCalibrations(path), list())
+  cal = fitCalibration(c(60, 90), c(1.53, 1.52))
+  saveCalibration("lab A", cal, path)
+  saveCalibration("lab B", list(intercept = 1.5, slope = 1e-4), path)
+  cals = readCalibrations(path)
+  expect_named(cals, c("lab A", "lab B"))
+  expect_equal(cals[["lab A"]]$slope, cal$slope)
+  expect_named(deleteCalibration("lab A", path), "lab B")
+  expect_error(saveCalibration(" ", cal, path), "name")
+})

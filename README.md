@@ -16,6 +16,19 @@ skm2Table(regenerate = TRUE,         # regenerate and save your own table,
           nsim = 1e6)                # using skm2Cores() worker processes
 ```
 
+## Interactive app
+
+```r
+skm2App()                            # needs shiny; readxl for .xlsx files
+```
+
+Load a single column of refractive indices or match temperatures (.csv,
+.txt or .xlsx), or type them in. Temperatures are converted with a
+calibration line, fitted to reference glasses or entered directly; saved
+calibrations are kept at `skm2CalibrationPath()`. Choose the level (0.90,
+0.95, 0.99) and click **Group** to see the splitting tree, with each
+fragment numbered in sorted order and coloured by group.
+
 ## Critical value tables
 
 * `critTable` - built-in data set, created by `data-raw/critTable.R`

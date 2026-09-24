@@ -8,6 +8,7 @@
   x,
   scale = c("ri", "rank"),
   labels = TRUE,
+  pointLabels = FALSE,
   col = NULL,
   main = "SKM2 splitting tree",
   cex = 0.75,
@@ -23,8 +24,13 @@ to read when some fragments are much closer together than others.}
 
 \item{labels}{Label the nodes with \eqn{n} and \eqn{\lambda^*}?}
 
+\item{pointLabels}{Draw each fragment as a node labelled with its
+position in sorted order (1 for the smallest refractive index)? The
+nodes are sized to fit, so this works best with \code{scale = "rank"}.}
+
 \item{col}{Colours for the groups, recycled if necessary. Defaults to
-\code{\link[grDevices:hcl.colors]{grDevices::hcl.colors()}} with the \code{"Dark 3"} palette.}
+\code{\link[=skm2Palette]{skm2Palette()}}, which gives neighbouring groups clearly different
+colours.}
 
 \item{main}{Plot title.}
 
@@ -41,13 +47,15 @@ placed at the mean of its fragments and joined to its two subgroups when
 it was split. Tested nodes are labelled with the number of fragments and
 \eqn{\lambda^*} compared with its critical value. The fragments are drawn
 along the bottom, coloured by group, with a bracket marking each group's
-range.
+range. With \code{pointLabels = TRUE} each fragment is drawn as a numbered
+node, the number being its position in sorted order.
 }
 \examples{
 x = c(1.51800, 1.51801, 1.51803, 1.51830, 1.51832, 1.51833)
 res = skm2(x, table = balpha1997)
 plot(res)
 plot(res, scale = "rank")
+plot(res, scale = "rank", pointLabels = TRUE)
 }
 \seealso{
 \code{\link[=skm2]{skm2()}}, \code{\link[=print.skm2]{print.skm2()}}
