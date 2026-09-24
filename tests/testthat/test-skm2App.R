@@ -92,7 +92,7 @@ test_that("the server pools any chosen samples from a .td3 file", {
     )
     session$setInputs(file = list(name = "verify.td3", datapath = td3Path))
     expect_equal(
-      vapply(td3(), `[[`, character(1), "name"),
+      vapply(fileSamples(), `[[`, character(1), "name"),
       c("C1", "C2", "C3", "R1", "R2", "R3")
     )
     ## the first recovered sample is chosen to start with
@@ -100,16 +100,54 @@ test_that("the server pools any chosen samples from a .td3 file", {
     expect_equal(unique(sampleIds()), "R1")
 
     ## a control and a recovered sample, pooled
-    session$setInputs(td3Sample = c("2", "5"), type = "temperature")
+    session$setInputs(sampleChoice = c("2", "5"), type = "temperature")
     expect_length(raw(), 12)
     expect_equal(sampleIds(), rep(c("C2", "R2"), each = 6))
     expect_equal(rowIds(), c(1:6, 1L, 2L, 3L, 5L, 6L, 7L))
     session$setInputs(group = 1)
     expect_equal(current()$nGroups, 2)
 
-    session$setInputs(td3Sample = character(0))
+    session$setInputs(sampleChoice = character(0))
     expect_null(raw())
     expect_equal(ri(), "Choose at least one sample.")
+  })
+})
+
+test_that("the server reads several samples from a csv file", {
+  skip_if_not_installed("shiny")
+  path = file.path(withr::local_tempdir(), "cal.rds")
+  csvPath = system.file("extdata", "verifyWide.csv", package = "skm2")
+  shiny::testServer(appServer(path), {
+    session$setInputs(
+      source = "file", type = "ri", level = "0.05", sigma = 4e-5,
+      scale = "rank", calMethod = "manual", calIntercept = 1.5438,
+      calSlope = -0.00037016, calName = ""
+    )
+    session$setInputs(file = list(name = "verifyWide.csv", datapath = csvPath))
+    expect_length(fileSamples(), 6)
+    expect_equal(fileType(), "temperature")
+    ## no types in a csv file, so the first sample is chosen
+    expect_equal(unique(sampleIds()), "C1")
+    expect_equal(
+      sampleLabels(fileSamples())[1:2], c("C1 (6)", "C2 (6)")
+    )
+
+    session$setInputs(sampleChoice = c("1", "3"))
+    expect_equal(unique(sampleIds()), c("C1", "C3"))
+  })
+})
+
+test_that("a single-column file needs no sample picker", {
+  skip_if_not_installed("shiny")
+  path = file.path(withr::local_tempdir(), "cal.rds")
+  csvPath = withr::local_tempfile(fileext = ".csv")
+  writeLines(c("RI", "1.5180", "1.5181", "1.5190"), csvPath)
+  shiny::testServer(appServer(path), {
+    session$setInputs(type = "temperature", level = "0.05", sigma = 4e-5)
+    session$setInputs(file = list(name = "ri.csv", datapath = csvPath))
+    expect_equal(raw(), c(1.5180, 1.5181, 1.5190))
+    expect_equal(fileType(), "ri")
+    expect_null(sampleIds())
   })
 })
 

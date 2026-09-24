@@ -26,7 +26,8 @@
 #'
 #' @return A list with one element per sample, in file order, each a list
 #'   with `name`, `type` (`"control"` or `"recovered"`), `notes` (`NA` for
-#'   "None"), `row` (the spreadsheet rows) and `temperature`.
+#'   "None"), `row` (the spreadsheet rows) and `value` (the temperatures);
+#'   see `newSample()`.
 #'
 #' @noRd
 readTd3 = function(path) {
@@ -68,9 +69,9 @@ readTd3 = function(path) {
     cells = td3Cells(lines[seq_len(last - first) + first - 1L],
       lineNo[seq_len(last - first) + first - 1L]
     )
-    samples[[length(samples) + 1L]] = list(
-      name = name, type = type, notes = notes,
-      row = cells$row, temperature = cells$temperature
+    samples[[length(samples) + 1L]] = newSample(
+      name, cells$row, cells$temperature,
+      type = type, notes = notes
     )
 
     if (lines[last] == "END") {

@@ -15,12 +15,12 @@ test_that("readTd3 reads every sample in the example files", {
   r2 = samples[[5]]
   expect_true(is.na(r2$notes))
   expect_equal(r2$row, c(1L, 2L, 3L, 5L, 6L, 7L))
-  expect_equal(r2$temperature, c(71.48, 71.24, 71.16, 45.01, 44.79, 44.52))
+  expect_equal(r2$value, c(71.48, 71.24, 71.16, 45.01, 44.79, 44.52))
 
   case = readTd3(td3Example("case.td3"))
   expect_length(case, 1)
   expect_equal(case[[1]]$name, "REC1")
-  expect_length(case[[1]]$temperature, 66)
+  expect_length(case[[1]]$value, 66)
 })
 
 test_that("readTd3 accepts Windows line endings and notes", {
@@ -32,7 +32,7 @@ test_that("readTd3 accepts Windows line endings and notes", {
   smp = readTd3(path)[[1]]
   expect_equal(smp$notes, "from the car")
   expect_equal(smp$row, c(1L, 3L))
-  expect_equal(smp$temperature, c(65.70, 65.85))
+  expect_equal(smp$value, c(65.70, 65.85))
 })
 
 test_that("readTd3 rejects malformed files", {

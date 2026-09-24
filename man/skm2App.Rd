@@ -19,12 +19,15 @@ app you can:
 }
 \details{
 \itemize{
-\item load measurements from a \code{.csv}, \code{.txt} or \code{.xlsx} file (the first
-column is used, and a header row is skipped), or type them in,
-separated by commas;
-\item load a \code{.td3} file saved by the original Windows program and choose
-one or more of its samples, control or recovered, to group together
-(the first recovered sample is chosen to start with). Examples are in \code{system.file("extdata", package = "skm2")};
+\item load measurements from a \code{.csv}, \code{.txt} or \code{.xlsx} file, or type them
+in, separated by commas. A file can hold several samples, either with
+a column named \code{label} and one named \code{temp} (one row per
+measurement), or with one column per sample, optionally headed by the
+sample names (otherwise they are called Sample 1, Sample 2, ...);
+\item load a \code{.td3} file saved by the original Windows program;
+\item when a file has several samples, choose one or more of them, control
+or recovered, to group together (the first recovered sample, or the
+first sample, is chosen to start with). Examples are in \code{system.file("extdata", package = "skm2")};
 \item say whether they are refractive indices or match temperatures (the app
 guesses from the values);
 \item for temperatures, set up a calibration line

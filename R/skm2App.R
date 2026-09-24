@@ -3,12 +3,15 @@
 #' Starts a Shiny app for grouping glass measurements with [skm2()]. In the
 #' app you can:
 #'
-#' * load measurements from a `.csv`, `.txt` or `.xlsx` file (the first
-#'   column is used, and a header row is skipped), or type them in,
-#'   separated by commas;
-#' * load a `.td3` file saved by the original Windows program and choose
-#'   one or more of its samples, control or recovered, to group together
-#'   (the first recovered sample is chosen to start with). Examples are in `system.file("extdata", package = "skm2")`;
+#' * load measurements from a `.csv`, `.txt` or `.xlsx` file, or type them
+#'   in, separated by commas. A file can hold several samples, either with
+#'   a column named `label` and one named `temp` (one row per
+#'   measurement), or with one column per sample, optionally headed by the
+#'   sample names (otherwise they are called Sample 1, Sample 2, ...);
+#' * load a `.td3` file saved by the original Windows program;
+#' * when a file has several samples, choose one or more of them, control
+#'   or recovered, to group together (the first recovered sample, or the
+#'   first sample, is chosen to start with). Examples are in `system.file("extdata", package = "skm2")`;
 #' * say whether they are refractive indices or match temperatures (the app
 #'   guesses from the values);
 #' * for temperatures, set up a calibration line
@@ -131,10 +134,10 @@ dataPanel = function() {
     shiny::conditionalPanel(
       "input.source == 'file'",
       shiny::fileInput(
-        "file", "One column of values (.csv, .txt or .xlsx), or a .td3 file",
+        "file", "A .csv, .txt, .xlsx or .td3 file",
         accept = c(".csv", ".txt", ".xlsx", ".td3")
       ),
-      shiny::uiOutput("td3Ui")
+      shiny::uiOutput("sampleUi")
     ),
     shiny::conditionalPanel(
       "input.source == 'text'",
@@ -224,12 +227,13 @@ appServer = function(calPath = skm2CalibrationPath()) {
     raw = shiny::reactiveVal(NULL)
     rowIds = shiny::reactiveVal(NULL)
     sampleIds = shiny::reactiveVal(NULL)
-    td3 = shiny::reactiveVal(NULL)
+    fileSamples = shiny::reactiveVal(NULL)
+    fileType = shiny::reactiveVal(NULL)
     savedCals = shiny::reactiveVal(readCalibrations(calPath))
 
     ## `read` returns the measurements; `rows` labels them in the table
-    ## (default 1, 2, ...), `samples` gives the .td3 sample each came from
-    ## and `type` overrides the guessed type.
+    ## (default 1, 2, ...), `samples` gives the sample each came from and
+    ## `type` overrides the guessed type.
     setData = function(read, rows = NULL, samples = NULL, type = NULL) {
       x = tryCatch(read(), error = function(e) {
         shiny::showNotification(conditionMessage(e), type = "error")
@@ -252,74 +256,78 @@ appServer = function(calPath = skm2CalibrationPath()) {
 
     shiny::observeEvent(input$file, {
       ext = tolower(file_ext(input$file$name))
-      if (ext != "td3") {
-        td3(NULL)
-        setData(function() {
-          readMeasurements(input$file$datapath, ext)
-        })
-        return()
-      }
-
-      samples = tryCatch(readTd3(input$file$datapath), error = function(e) {
-        shiny::showNotification(conditionMessage(e), type = "error")
-        NULL
-      })
+      samples = tryCatch(
+        readSamples(input$file$datapath, ext),
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error")
+          NULL
+        }
+      )
       if (is.null(samples)) {
         return()
       }
       samples = Filter(function(smp) {
-        length(smp$temperature) > 0L
+        length(smp$value) > 0L
       }, samples)
       if (length(samples) == 0L) {
-        shiny::showNotification(
-          "The .td3 file has no measurements.", type = "error"
-        )
+        shiny::showNotification("The file has no measurements.", type = "error")
         return()
       }
-      td3(samples)
-      useTd3Samples(defaultTd3Sample(samples))
+
+      ## .td3 files always hold temperatures; otherwise guess from all the
+      ## values in the file, so the type doesn't change with the selection
+      type = "temperature"
+      if (ext != "td3") {
+        type = guessMeasurementType(unlist(lapply(samples, `[[`, "value")))
+      }
+      fileSamples(samples)
+      fileType(type)
+      useSamples(defaultSample(samples))
     })
 
-    ## Pool the chosen samples (indices into td3())
-    useTd3Samples = function(chosen) {
-      chosen = chosen[chosen >= 1L & chosen <= length(td3())]
+    ## Pool the chosen samples (indices into fileSamples())
+    useSamples = function(chosen) {
+      chosen = chosen[chosen >= 1L & chosen <= length(fileSamples())]
       if (length(chosen) == 0L) {
         raw(NULL)
         rowIds(NULL)
         sampleIds(NULL)
         return(invisible(NULL))
       }
-      smps = td3()[chosen]
+      smps = fileSamples()[chosen]
+      names = NULL
+      if (length(fileSamples()) > 1L) {
+        names = unlist(lapply(smps, function(smp) {
+          rep(smp$name, length(smp$value))
+        }))
+      }
       setData(function() {
-        unlist(lapply(smps, `[[`, "temperature"))
+        unlist(lapply(smps, `[[`, "value"))
       },
       rows = unlist(lapply(smps, `[[`, "row")),
-      samples = unlist(lapply(smps, function(smp) {
-        rep(smp$name, length(smp$temperature))
-      })),
-      type = "temperature"
+      samples = names, type = fileType()
       )
     }
 
-    output$td3Ui = shiny::renderUI({
-      samples = td3()
-      if (is.null(samples)) {
+    ## The sample picker is only needed when a file has several samples
+    output$sampleUi = shiny::renderUI({
+      samples = fileSamples()
+      if (length(samples) < 2L) {
         return(NULL)
       }
-      labels = vapply(samples, function(smp) {
-        sprintf("%s (%s, %d)", smp$name, smp$type, length(smp$temperature))
-      }, character(1))
-      shiny::selectInput("td3Sample", "Samples to group",
-        choices = setNames(as.character(seq_along(samples)), labels),
-        selected = as.character(defaultTd3Sample(samples)),
+      shiny::selectInput("sampleChoice", "Samples to group",
+        choices = setNames(
+          as.character(seq_along(samples)), sampleLabels(samples)
+        ),
+        selected = as.character(defaultSample(samples)),
         multiple = TRUE
       )
     })
 
-    shiny::observeEvent(input$td3Sample,
+    shiny::observeEvent(input$sampleChoice,
       {
-        if (!is.null(td3())) {
-          useTd3Samples(as.integer(input$td3Sample))
+        if (length(fileSamples()) > 1L) {
+          useSamples(as.integer(input$sampleChoice))
         }
       },
       ignoreNULL = FALSE,
@@ -327,7 +335,7 @@ appServer = function(calPath = skm2CalibrationPath()) {
     )
 
     shiny::observeEvent(input$useText, {
-      td3(NULL)
+      fileSamples(NULL)
       setData(function() {
         parseMeasurements(input$text)
       })
@@ -473,7 +481,7 @@ appServer = function(calPath = skm2CalibrationPath()) {
     ri = shiny::reactive({
       x = raw()
       if (is.null(x)) {
-        if (!is.null(td3())) {
+        if (length(fileSamples()) > 1L) {
           return("Choose at least one sample.")
         }
         return("Load a file or type some values.")
@@ -601,8 +609,8 @@ appServer = function(calPath = skm2CalibrationPath()) {
 #' @param res The current `skm2` result, or `NULL`.
 #' @param rows Labels for the measurements in input order, such as the
 #'   spreadsheet rows of a `.td3` sample; `NULL` for 1, 2, ...
-#' @param samples Names of the `.td3` samples the measurements came from,
-#'   shown in a `Sample` column; `NULL` for none.
+#' @param samples Names of the samples the measurements came from, shown
+#'   in a `Sample` column; `NULL` for none.
 #'
 #' @return A data frame of formatted columns, one row per measurement. The
 #'   `Group` column holds HTML, with a dot in the group's colour.
@@ -641,19 +649,36 @@ dataTable = function(x, type, ri, res, rows = NULL, samples = NULL) {
   tab
 }
 
-#' Sample chosen when a .td3 file is loaded
+#' Sample chosen when a file with several samples is loaded
 #'
-#' @param samples Samples from `readTd3()`.
+#' @param samples Samples from `readSamples()`.
 #'
 #' @return The index of the first recovered sample, or 1 if there are
 #'   none.
 #'
 #' @noRd
-defaultTd3Sample = function(samples) {
+defaultSample = function(samples) {
   types = vapply(samples, `[[`, character(1), "type")
   first = which(types == "recovered")[1]
   if (is.na(first)) {
     return(1L)
   }
   first
+}
+
+#' Labels for the sample picker
+#'
+#' @param samples Samples from `readSamples()`.
+#'
+#' @return Labels such as `"R2 (recovered, 6)"`, or `"Sample 1 (6)"` when
+#'   the type is not known.
+#'
+#' @noRd
+sampleLabels = function(samples) {
+  vapply(samples, function(smp) {
+    if (is.na(smp$type)) {
+      return(sprintf("%s (%d)", smp$name, length(smp$value)))
+    }
+    sprintf("%s (%s, %d)", smp$name, smp$type, length(smp$value))
+  }, character(1))
 }
