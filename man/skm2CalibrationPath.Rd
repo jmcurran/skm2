@@ -11,8 +11,10 @@ The file path (the file may not exist).
 }
 \description{
 Calibrations saved from \code{\link[=skm2App]{skm2App()}} are kept in a single file in the
-directory given by \code{\link[tools:R_user_dir]{tools::R_user_dir()}}. Nothing is written there
-unless a calibration is saved from the app.
+directory given by \code{\link[tools:R_user_dir]{tools::R_user_dir()}}. The app also keeps the last
+calibration used in \code{lastCalibration.rds} in the same directory, so it
+can be filled in next time. Nothing is written there unless a
+calibration is saved, loaded or used for grouping in the app.
 }
 \examples{
 skm2CalibrationPath()

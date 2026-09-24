@@ -7,8 +7,8 @@
 #'   column is used, and a header row is skipped), or type them in,
 #'   separated by commas;
 #' * load a `.td3` file saved by the original Windows program and choose
-#'   one of its recovered samples to group (control samples are not
-#'   offered). Examples are in `system.file("extdata", package = "skm2")`;
+#'   one or more of its samples, control or recovered, to group together
+#'   (the first recovered sample is chosen to start with). Examples are in `system.file("extdata", package = "skm2")`;
 #' * say whether they are refractive indices or match temperatures (the app
 #'   guesses from the values);
 #' * for temperatures, set up a calibration line
@@ -16,7 +16,8 @@
 #'   the intercept and slope, import them from a `.ini` file with lines
 #'   `Slope=` and `Intercept=` (as written by the old Windows program), or
 #'   fit the line to reference glasses; then save it by name for later
-#'   sessions (see [skm2CalibrationPath()]);
+#'   sessions (see [skm2CalibrationPath()]). The last calibration used to
+#'   group temperatures, saved or loaded is filled in when the app starts;
 #' * choose the confidence level for each split (0.90, 0.95 or 0.99, that
 #'   is \eqn{\alpha} = 0.1, 0.05 or 0.01) and the measurement standard
 #'   deviation;
@@ -81,7 +82,7 @@ appUi = function() {
         shiny::radioButtons(
           "level", "Critical level for splitting",
           choices = c("0.90" = "0.1", "0.95" = "0.05", "0.99" = "0.01"),
-          selected = "0.01", inline = TRUE
+          selected = "0.05", inline = TRUE
         ),
         shiny::numericInput(
           "sigma", "Measurement standard deviation (RI)",
@@ -222,12 +223,14 @@ appServer = function(calPath = skm2CalibrationPath()) {
   function(input, output, session) {
     raw = shiny::reactiveVal(NULL)
     rowIds = shiny::reactiveVal(NULL)
+    sampleIds = shiny::reactiveVal(NULL)
     td3 = shiny::reactiveVal(NULL)
     savedCals = shiny::reactiveVal(readCalibrations(calPath))
 
     ## `read` returns the measurements; `rows` labels them in the table
-    ## (default 1, 2, ...) and `type` overrides the guessed type.
-    setData = function(read, rows = NULL, type = NULL) {
+    ## (default 1, 2, ...), `samples` gives the .td3 sample each came from
+    ## and `type` overrides the guessed type.
+    setData = function(read, rows = NULL, samples = NULL, type = NULL) {
       x = tryCatch(read(), error = function(e) {
         shiny::showNotification(conditionMessage(e), type = "error")
         NULL
@@ -243,6 +246,7 @@ appServer = function(calPath = skm2CalibrationPath()) {
       }
       raw(x)
       rowIds(rows)
+      sampleIds(samples)
       shiny::updateRadioButtons(session, "type", selected = type)
     }
 
@@ -263,24 +267,38 @@ appServer = function(calPath = skm2CalibrationPath()) {
       if (is.null(samples)) {
         return()
       }
-      recovered = Filter(function(smp) {
-        smp$type == "recovered" && length(smp$temperature) > 0L
+      samples = Filter(function(smp) {
+        length(smp$temperature) > 0L
       }, samples)
-      if (length(recovered) == 0L) {
+      if (length(samples) == 0L) {
         shiny::showNotification(
-          "The .td3 file has no recovered samples.", type = "error"
+          "The .td3 file has no measurements.", type = "error"
         )
         return()
       }
-      td3(recovered)
-      useTd3Sample(1L)
+      td3(samples)
+      useTd3Samples(defaultTd3Sample(samples))
     })
 
-    useTd3Sample = function(i) {
-      smp = td3()[[i]]
+    ## Pool the chosen samples (indices into td3())
+    useTd3Samples = function(chosen) {
+      chosen = chosen[chosen >= 1L & chosen <= length(td3())]
+      if (length(chosen) == 0L) {
+        raw(NULL)
+        rowIds(NULL)
+        sampleIds(NULL)
+        return(invisible(NULL))
+      }
+      smps = td3()[chosen]
       setData(function() {
-        smp$temperature
-      }, rows = smp$row, type = "temperature")
+        unlist(lapply(smps, `[[`, "temperature"))
+      },
+      rows = unlist(lapply(smps, `[[`, "row")),
+      samples = unlist(lapply(smps, function(smp) {
+        rep(smp$name, length(smp$temperature))
+      })),
+      type = "temperature"
+      )
     }
 
     output$td3Ui = shiny::renderUI({
@@ -289,19 +307,24 @@ appServer = function(calPath = skm2CalibrationPath()) {
         return(NULL)
       }
       labels = vapply(samples, function(smp) {
-        sprintf("%s (%d fragments)", smp$name, length(smp$temperature))
+        sprintf("%s (%s, %d)", smp$name, smp$type, length(smp$temperature))
       }, character(1))
-      shiny::selectInput("td3Sample", "Recovered sample",
-        choices = setNames(as.character(seq_along(samples)), labels)
+      shiny::selectInput("td3Sample", "Samples to group",
+        choices = setNames(as.character(seq_along(samples)), labels),
+        selected = as.character(defaultTd3Sample(samples)),
+        multiple = TRUE
       )
     })
 
-    shiny::observeEvent(input$td3Sample, {
-      i = as.integer(input$td3Sample)
-      if (!is.null(td3()) && i <= length(td3())) {
-        useTd3Sample(i)
-      }
-    })
+    shiny::observeEvent(input$td3Sample,
+      {
+        if (!is.null(td3())) {
+          useTd3Samples(as.integer(input$td3Sample))
+        }
+      },
+      ignoreNULL = FALSE,
+      ignoreInit = TRUE
+    )
 
     shiny::observeEvent(input$useText, {
       td3(NULL)
@@ -311,11 +334,52 @@ appServer = function(calPath = skm2CalibrationPath()) {
     })
 
     ## Calibration -----------------------------------------------------------
+    lastPath = lastCalibrationPath(calPath)
+    last = readLastCalibration(lastPath)
+
     shiny::observe({
+      choices = names(savedCals())
+      selected = shiny::isolate(input$savedCal)
+      if (is.null(selected) && !is.null(last) && last$name %in% choices) {
+        selected = last$name
+      }
       shiny::updateSelectInput(session, "savedCal",
-        choices = names(savedCals())
+        choices = choices, selected = selected
       )
     })
+
+    ## Fill in the calibration inputs from a calibration
+    showCalibration = function(cal, name) {
+      if (is.null(cal$temperature)) {
+        shiny::updateRadioButtons(session, "calMethod", selected = "manual")
+      } else {
+        shiny::updateRadioButtons(session, "calMethod", selected = "fit")
+        shiny::updateTextInput(session, "calTemps",
+          value = paste(cal$temperature, collapse = ", ")
+        )
+        shiny::updateTextInput(session, "calRis",
+          value = paste(cal$ri, collapse = ", ")
+        )
+      }
+      shiny::updateNumericInput(session, "calIntercept", value = cal$intercept)
+      shiny::updateNumericInput(session, "calSlope", value = cal$slope)
+      shiny::updateTextInput(session, "calName", value = name)
+    }
+
+    ## Start with the calibration used last time
+    if (!is.null(last)) {
+      showCalibration(last, last$name)
+    }
+
+    ## Remember a calibration for next time; failure to write is not fatal
+    rememberCalibration = function(cal, name) {
+      tryCatch(
+        saveLastCalibration(cal, name, lastPath),
+        error = function(e) {
+          NULL
+        }
+      )
+    }
 
     calibration = shiny::reactive({
       if (identical(input$calMethod, "manual")) {
@@ -361,6 +425,7 @@ appServer = function(calPath = skm2CalibrationPath()) {
       )
       if (!is.null(result)) {
         savedCals(result)
+        rememberCalibration(cal, trimws(input$calName))
         shiny::updateSelectInput(session, "savedCal",
           choices = names(result), selected = trimws(input$calName)
         )
@@ -392,20 +457,8 @@ appServer = function(calPath = skm2CalibrationPath()) {
       if (is.null(cal)) {
         return()
       }
-      if (is.null(cal$temperature)) {
-        shiny::updateRadioButtons(session, "calMethod", selected = "manual")
-      } else {
-        shiny::updateRadioButtons(session, "calMethod", selected = "fit")
-        shiny::updateTextInput(session, "calTemps",
-          value = paste(cal$temperature, collapse = ", ")
-        )
-        shiny::updateTextInput(session, "calRis",
-          value = paste(cal$ri, collapse = ", ")
-        )
-      }
-      shiny::updateNumericInput(session, "calIntercept", value = cal$intercept)
-      shiny::updateNumericInput(session, "calSlope", value = cal$slope)
-      shiny::updateTextInput(session, "calName", value = input$savedCal)
+      showCalibration(cal, input$savedCal)
+      rememberCalibration(cal, input$savedCal)
     })
 
     shiny::observeEvent(input$deleteCal, {
@@ -420,6 +473,9 @@ appServer = function(calPath = skm2CalibrationPath()) {
     ri = shiny::reactive({
       x = raw()
       if (is.null(x)) {
+        if (!is.null(td3())) {
+          return("Choose at least one sample.")
+        }
         return("Load a file or type some values.")
       }
       if (identical(input$type, "ri")) {
@@ -450,6 +506,9 @@ appServer = function(calPath = skm2CalibrationPath()) {
           "The standard deviation must be positive.", type = "error"
         )
         return()
+      }
+      if (identical(input$type, "temperature")) {
+        rememberCalibration(calibration(), trimws(input$calName))
       }
       res = shiny::withProgress(message = "Grouping", {
         withCallingHandlers(
@@ -493,7 +552,7 @@ appServer = function(calPath = skm2CalibrationPath()) {
       {
         x = raw()
         shiny::req(x)
-        dataTable(x, input$type, ri(), current(), rowIds())
+        dataTable(x, input$type, ri(), current(), rowIds(), sampleIds())
       },
       align = "r", sanitize.text.function = identity
     )
@@ -542,12 +601,14 @@ appServer = function(calPath = skm2CalibrationPath()) {
 #' @param res The current `skm2` result, or `NULL`.
 #' @param rows Labels for the measurements in input order, such as the
 #'   spreadsheet rows of a `.td3` sample; `NULL` for 1, 2, ...
+#' @param samples Names of the `.td3` samples the measurements came from,
+#'   shown in a `Sample` column; `NULL` for none.
 #'
 #' @return A data frame of formatted columns, one row per measurement. The
 #'   `Group` column holds HTML, with a dot in the group's colour.
 #'
 #' @noRd
-dataTable = function(x, type, ri, res, rows = NULL) {
+dataTable = function(x, type, ri, res, rows = NULL, samples = NULL) {
   if (is.null(rows)) {
     rows = seq_along(x)
   }
@@ -561,6 +622,9 @@ dataTable = function(x, type, ri, res, rows = NULL) {
     Obs = as.character(seq_along(x)), "Input row" = as.character(rows[ord]),
     check.names = FALSE
   )
+  if (!is.null(samples)) {
+    tab = cbind(tab[1], Sample = samples[ord], tab[-1])
+  }
   if (identical(type, "temperature")) {
     tab[["Temp (\u00b0C)"]] = formatC(x[ord], format = "f", digits = 2)
   }
@@ -575,4 +639,21 @@ dataTable = function(x, type, ri, res, rows = NULL) {
     )
   }
   tab
+}
+
+#' Sample chosen when a .td3 file is loaded
+#'
+#' @param samples Samples from `readTd3()`.
+#'
+#' @return The index of the first recovered sample, or 1 if there are
+#'   none.
+#'
+#' @noRd
+defaultTd3Sample = function(samples) {
+  types = vapply(samples, `[[`, character(1), "type")
+  first = which(types == "recovered")[1]
+  if (is.na(first)) {
+    return(1L)
+  }
+  first
 }

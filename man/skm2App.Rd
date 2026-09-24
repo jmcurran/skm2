@@ -23,8 +23,8 @@ app you can:
 column is used, and a header row is skipped), or type them in,
 separated by commas;
 \item load a \code{.td3} file saved by the original Windows program and choose
-one of its recovered samples to group (control samples are not
-offered). Examples are in \code{system.file("extdata", package = "skm2")};
+one or more of its samples, control or recovered, to group together
+(the first recovered sample is chosen to start with). Examples are in \code{system.file("extdata", package = "skm2")};
 \item say whether they are refractive indices or match temperatures (the app
 guesses from the values);
 \item for temperatures, set up a calibration line
@@ -32,7 +32,8 @@ guesses from the values);
 the intercept and slope, import them from a \code{.ini} file with lines
 \verb{Slope=} and \verb{Intercept=} (as written by the old Windows program), or
 fit the line to reference glasses; then save it by name for later
-sessions (see \code{\link[=skm2CalibrationPath]{skm2CalibrationPath()}});
+sessions (see \code{\link[=skm2CalibrationPath]{skm2CalibrationPath()}}). The last calibration used to
+group temperatures, saved or loaded is filled in when the app starts;
 \item choose the confidence level for each split (0.90, 0.95 or 0.99, that
 is \eqn{\alpha} = 0.1, 0.05 or 0.01) and the measurement standard
 deviation;

@@ -36,3 +36,22 @@ test_that("readCalibrationIni reads the old Windows program's files", {
   writeLines("Slope=-0.00037016", path)
   expect_error(readCalibrationIni(path), "'Intercept='")
 })
+
+test_that("the last calibration used can be saved and read back", {
+  path = file.path(withr::local_tempdir(), "sub", "lastCalibration.rds")
+  expect_null(readLastCalibration(path))
+  expect_null(saveLastCalibration("Enter the intercept and slope.", "", path))
+  expect_false(file.exists(path))
+
+  saveLastCalibration(list(intercept = 1.5438, slope = -0.00037016), "", path)
+  last = readLastCalibration(path)
+  expect_equal(last$slope, -0.00037016)
+  expect_equal(last$name, "")
+
+  saveRDS("junk", path)
+  expect_null(readLastCalibration(path))
+  expect_equal(
+    basename(lastCalibrationPath(file.path("x", "cal.rds"))),
+    "lastCalibration.rds"
+  )
+})

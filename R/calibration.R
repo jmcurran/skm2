@@ -98,8 +98,10 @@ applyCalibration = function(temperature, cal) {
 #' Location of saved calibration lines
 #'
 #' Calibrations saved from [skm2App()] are kept in a single file in the
-#' directory given by [tools::R_user_dir()]. Nothing is written there
-#' unless a calibration is saved from the app.
+#' directory given by [tools::R_user_dir()]. The app also keeps the last
+#' calibration used in `lastCalibration.rds` in the same directory, so it
+#' can be filled in next time. Nothing is written there unless a
+#' calibration is saved, loaded or used for grouping in the app.
 #'
 #' @return The file path (the file may not exist).
 #' @export
@@ -107,6 +109,59 @@ applyCalibration = function(temperature, cal) {
 #' skm2CalibrationPath()
 skm2CalibrationPath = function() {
   file.path(R_user_dir("skm2", which = "config"), "calibrations.rds")
+}
+
+#' Location of the last calibration used
+#'
+#' @param calPath File of saved calibrations; the last calibration is kept
+#'   in the same directory.
+#'
+#' @return The file path (the file may not exist).
+#'
+#' @noRd
+lastCalibrationPath = function(calPath = skm2CalibrationPath()) {
+  file.path(dirname(calPath), "lastCalibration.rds")
+}
+
+#' Read the last calibration used
+#'
+#' @param path File written by `saveLastCalibration()`.
+#'
+#' @return The calibration with its `name` (possibly `""`), or `NULL` if
+#'   there is none or it cannot be read.
+#'
+#' @noRd
+readLastCalibration = function(path = lastCalibrationPath()) {
+  if (!file.exists(path)) {
+    return(NULL)
+  }
+  cal = tryCatch(readRDS(path), error = function(e) {
+    NULL
+  })
+  if (!is.list(cal) || !is.numeric(cal$intercept) || !is.numeric(cal$slope)) {
+    return(NULL)
+  }
+  cal
+}
+
+#' Remember the last calibration used
+#'
+#' @param cal A calibration. Anything else, such as the message the app
+#'   shows when there is no valid calibration, is ignored.
+#' @param name Its name, or `""` if it has not been saved.
+#' @param path File to write.
+#'
+#' @return `path`, invisibly, or `NULL` if nothing was written.
+#'
+#' @noRd
+saveLastCalibration = function(cal, name, path = lastCalibrationPath()) {
+  if (!is.list(cal)) {
+    return(invisible(NULL))
+  }
+  cal$name = name
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  saveRDS(cal, path)
+  invisible(path)
 }
 
 #' Read saved calibrations

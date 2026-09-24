@@ -80,7 +80,7 @@ test_that("the server imports intercept and slope from a .ini file", {
   })
 })
 
-test_that("the server offers only the recovered samples of a .td3 file", {
+test_that("the server pools any chosen samples from a .td3 file", {
   skip_if_not_installed("shiny")
   path = file.path(withr::local_tempdir(), "cal.rds")
   td3Path = system.file("extdata", "verify.td3", package = "skm2")
@@ -88,19 +88,55 @@ test_that("the server offers only the recovered samples of a .td3 file", {
     session$setInputs(
       source = "file", type = "ri", level = "0.01", sigma = 4e-5,
       scale = "rank", calMethod = "manual", calIntercept = 1.5438,
-      calSlope = -0.00037016
+      calSlope = -0.00037016, calName = ""
     )
     session$setInputs(file = list(name = "verify.td3", datapath = td3Path))
     expect_equal(
-      vapply(td3(), `[[`, character(1), "name"), c("R1", "R2", "R3")
+      vapply(td3(), `[[`, character(1), "name"),
+      c("C1", "C2", "C3", "R1", "R2", "R3")
     )
+    ## the first recovered sample is chosen to start with
     expect_equal(raw(), c(71.11, 71.35, 71.00, 71.35, 71.16, 71.43))
+    expect_equal(unique(sampleIds()), "R1")
 
-    session$setInputs(td3Sample = "2", type = "temperature")
-    expect_equal(rowIds(), c(1L, 2L, 3L, 5L, 6L, 7L))
+    ## a control and a recovered sample, pooled
+    session$setInputs(td3Sample = c("2", "5"), type = "temperature")
+    expect_length(raw(), 12)
+    expect_equal(sampleIds(), rep(c("C2", "R2"), each = 6))
+    expect_equal(rowIds(), c(1:6, 1L, 2L, 3L, 5L, 6L, 7L))
     session$setInputs(group = 1)
     expect_equal(current()$nGroups, 2)
+
+    session$setInputs(td3Sample = character(0))
+    expect_null(raw())
+    expect_equal(ri(), "Choose at least one sample.")
   })
+})
+
+test_that("the server remembers the calibration used for grouping", {
+  skip_if_not_installed("shiny")
+  path = file.path(withr::local_tempdir(), "cal.rds")
+  shiny::testServer(appServer(path), {
+    session$setInputs(
+      source = "text", type = "temperature", level = "0.05", sigma = 4e-5,
+      scale = "rank", calMethod = "manual", calIntercept = 1.5438,
+      calSlope = -0.00037016, calName = "ESR1997", text = "80, 81, 90"
+    )
+    session$setInputs(useText = 1, type = "temperature")
+    session$setInputs(group = 1)
+  })
+  last = readLastCalibration(lastCalibrationPath(path))
+  expect_equal(last$intercept, 1.5438)
+  expect_equal(last$slope, -0.00037016)
+  expect_equal(last$name, "ESR1997")
+})
+
+test_that("dataTable adds a Sample column for .td3 data", {
+  tab = dataTable(c(3, 1), "ri", c(3, 1), NULL, rows = c(4L, 7L),
+    samples = c("C1", "R1")
+  )
+  expect_named(tab, c("Obs", "Sample", "Input row", "RI"))
+  expect_equal(tab$Sample, c("R1", "C1"))
 })
 
 test_that("dataTable labels rows with the given ids", {
