@@ -7,6 +7,8 @@ Science International* 85:1-14).
 ```r
 library(skm2)
 res = skm2(ri)                       # ri = vector of refractive indices
+res                                  # prints the splitting tree
+plot(res)                            # draws it; plot(res, scale = "rank")
 res$groups
 
 skm2(ri, table = balpha1997)         # original 1997 critical values

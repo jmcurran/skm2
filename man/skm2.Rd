@@ -26,7 +26,7 @@ result of \code{\link[=skm2MakeTable]{skm2MakeTable()}}. Defaults to \code{\link
 the built-in table and offers to regenerate it if it is missing.}
 }
 \value{
-A list with components
+An object of class \code{skm2}: a list with components
 \describe{
 \item{\code{groups}}{integer group label for each element of \code{x}, in the
 input order. Groups are numbered in increasing refractive index.}
@@ -36,7 +36,10 @@ input order. Groups are numbered in increasing refractive index.}
 subgroup tested, its size \code{n}, \eqn{\lambda^*} (\code{lambda}), the
 critical value (\code{crit}), the position after which the split was
 made (\code{splitAfter}) and whether it was made (\code{split}).}
+\item{\code{x}, \code{sigma}, \code{alpha}}{the data and settings used.}
 }
+There are \link[=print.skm2]{print()} and \link[=plot.skm2]{plot()} methods
+that display the splitting tree.
 }
 \description{
 Applies the Scott-Knott Modification 2 (SKM2) divisive algorithm of
@@ -53,8 +56,10 @@ set.seed(1)
 s = 4e-5
 x = c(rnorm(6, 1.5180, s), rnorm(5, 1.5180 + 5 * s, s))
 res = skm2(x)
+res
 res$groups
 res$tests
+plot(res)
 skm2(x, alpha = 0.05)$groups
 skm2(x, table = balpha1997)$groups
 }
@@ -64,5 +69,6 @@ Triggs, C.M., Curran, J.M., Buckleton, J.S. and Walsh, K.A.J.
 approach. \emph{Forensic Science International}, \strong{85}, 1--14.
 }
 \seealso{
-\code{\link[=skm2Table]{skm2Table()}}, \code{\link[=skm2MakeTable]{skm2MakeTable()}}, \link{critTable}
+\code{\link[=print.skm2]{print.skm2()}}, \code{\link[=plot.skm2]{plot.skm2()}}, \code{\link[=skm2Table]{skm2Table()}},
+\code{\link[=skm2MakeTable]{skm2MakeTable()}}, \link{critTable}
 }

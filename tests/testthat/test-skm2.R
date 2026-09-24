@@ -4,6 +4,8 @@ test_that("well separated groups are found, labelled by increasing RI", {
   res = skm2(x, table = balpha1997)
   expect_equal(res$nGroups, 2L)
   expect_equal(res$groups, rep(c(2L, 1L), each = 5))
+  expect_s3_class(res, "skm2")
+  expect_equal(res$x, x)
   expect_named(
     res$tests,
     c("depth", "from", "to", "n", "lambda", "crit", "splitAfter", "split")
