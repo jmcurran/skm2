@@ -214,6 +214,7 @@ calibrationPanel = function() {
 #'
 #' @return A Shiny server function.
 #'
+#' @importFrom graphics par
 #' @importFrom stats setNames
 #' @importFrom tools file_path_sans_ext
 #' @noRd
@@ -516,6 +517,8 @@ appServer = function(calPath = skm2CalibrationPath()) {
     output$tree = shiny::renderPlot({
       res = current()
       shiny::req(res)
+      ## No title or y axis, so trim those margins
+      par(mar = c(4.1, 1, 1, 1))
       plot(res,
         scale = input$scale, pointLabels = TRUE,
         col = skm2Palette(res$nGroups), main = "", cex = 0.9

@@ -50,6 +50,15 @@ along the bottom, coloured by group, with a bracket marking each group's
 range. With \code{pointLabels = TRUE} each fragment is drawn as a numbered
 node, the number being its position in sorted order.
 }
+\details{
+Crowded plots are laid out to avoid overlaps. Leaves that would be too
+close are moved apart by the least amount needed and joined to their
+group's bracket by a dotted line. Node labels are shortened to
+\eqn{n}, or left out, where there is no room for them (the full details
+are always available from \link[=print.skm2]{print()}). Numbered fragments
+that would overlap are stacked, and group labels are shortened to the
+group number and stacked when they would collide.
+}
 \examples{
 x = c(1.51800, 1.51801, 1.51803, 1.51830, 1.51832, 1.51833)
 res = skm2(x, table = balpha1997)

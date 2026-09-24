@@ -8,6 +8,14 @@
 #' range. With `pointLabels = TRUE` each fragment is drawn as a numbered
 #' node, the number being its position in sorted order.
 #'
+#' Crowded plots are laid out to avoid overlaps. Leaves that would be too
+#' close are moved apart by the least amount needed and joined to their
+#' group's bracket by a dotted line. Node labels are shortened to
+#' \eqn{n}, or left out, where there is no room for them (the full details
+#' are always available from [print()][print.skm2()]). Numbered fragments
+#' that would overlap are stacked, and group labels are shortened to the
+#' group number and stacked when they would collide.
+#'
 #' @param x An object of class `skm2`, as returned by [skm2()].
 #' @param scale Horizontal scale: `"ri"` places fragments at their refractive
 #'   indices, `"rank"` spaces them evenly in sorted order. `"rank"` is easier
@@ -45,12 +53,13 @@ plot.skm2 = function(x, scale = c("ri", "rank"), labels = TRUE,
   }
 
   nodes = skm2Tree(x)
-  xs = sort(x$x)
-  pos = xs
+  pos = sort(x$x)
   xlab = "Refractive index"
+  zeroWidth = 1e-4
   if (scale == "rank") {
     pos = seq_len(k)
     xlab = "Rank of refractive index"
+    zeroWidth = 1
   }
 
   if (is.null(col)) {
@@ -58,28 +67,16 @@ plot.skm2 = function(x, scale = c("ri", "rank"), labels = TRUE,
   }
   col = rep_len(col, x$nGroups)
 
-  nodes$xPos = vapply(seq_len(nrow(nodes)), function(i) {
-    mean(pos[nodes$from[i]:nodes$to[i]])
-  }, numeric(1))
+  plot.new()
+  tree = treeLayout(nodes, pos, zeroWidth, labels, cex)
+  nodes = tree$nodes
   nodes$yPos = -nodes$depth
   stripY = -(max(nodes$depth) + 1)
-
-  width = diff(range(pos))
-  if (width == 0) {
-    if (scale == "ri") {
-      width = 1e-4
-    } else {
-      width = 1
-    }
-  }
-  xlim = range(pos) + c(-0.1, 0.35) * width
-
-  plot.new()
-  strip = stripLayout(pos, xlim, stripY, pointLabels)
-  plot.window(xlim = xlim, ylim = c(strip$bottom, 0.5), ...)
+  strip = stripLayout(pos, tree$xlim, stripY, pointLabels, nodes)
+  plot.window(xlim = tree$xlim, ylim = c(strip$bottom, 0.5), ...)
   drawTreeEdges(nodes, strip$bracketY)
   drawStrip(nodes, pos, col, strip)
-  drawTreeNodes(nodes, col, labels, cex)
+  drawTreeNodes(nodes, col, cex)
 
   axis(1)
   title(main = main, xlab = xlab)
@@ -89,9 +86,11 @@ plot.skm2 = function(x, scale = c("ri", "rank"), labels = TRUE,
 #' Draw the edges of the splitting tree
 #'
 #' Split nodes are joined to their children with elbow connectors; leaves
-#' are joined to their group's bracket with a dashed line.
+#' are joined to their group's bracket with a dotted line, which bends
+#' just above the brackets if the leaf has been moved away from its
+#' fragments.
 #'
-#' @param nodes Node data frame from `skm2Tree()` with `xPos` and `yPos`.
+#' @param nodes Node data frame from `treeLayout()` with `yPos`.
 #' @param bracketY Vertical position of the group brackets.
 #'
 #' @return `NULL`, invisibly.
@@ -107,9 +106,14 @@ drawTreeEdges = function(nodes, bracketY) {
   }
 
   leaves = which(!nodes$split)
+  bendY = bracketY + 0.3
   segments(
     nodes$xPos[leaves], nodes$yPos[leaves],
-    nodes$xPos[leaves], bracketY,
+    nodes$xPos[leaves], bendY,
+    lty = 3, col = "grey50"
+  )
+  segments(
+    nodes$xPos[leaves], bendY, nodes$dataX[leaves], bracketY,
     lty = 3, col = "grey50"
   )
   invisible(NULL)
@@ -117,7 +121,7 @@ drawTreeEdges = function(nodes, bracketY) {
 
 #' Draw the fragment strip with group brackets
 #'
-#' @param nodes Node data frame from `skm2Tree()` with `xPos` and `yPos`.
+#' @param nodes Node data frame from `treeLayout()`.
 #' @param pos Horizontal positions of the sorted fragments.
 #' @param col Group colours.
 #' @param strip Layout from `stripLayout()`.
@@ -149,11 +153,12 @@ drawStrip = function(nodes, pos, col, strip) {
     } else {
       points(p, y, pch = 19, col = col[g])
     }
-    text(
-      mean(p), min(strip$y) - strip$labelGap, paste("Group", g),
-      pos = 1, cex = 0.8, col = col[g]
-    )
   }
+  groupLabels = strip$groupLabels
+  text(
+    groupLabels$x, groupLabels$y, groupLabels$text,
+    pos = 1, cex = 0.8, col = col[groupLabels$group]
+  )
   invisible(NULL)
 }
 
@@ -166,60 +171,108 @@ drawStrip = function(nodes, pos, col, strip) {
 #' (up to `cex = 3.5`) that fits in one row; if that is too small to read
 #' (below `cex = 2.4`), two and then three rows are tried, and failing
 #' that the nodes get the largest size that fits in three rows, or
-#' `cex = 1` with as many rows as needed. Must be called after `plot.new()`
-#' and before `plot.window()`, as the lower limit of the plot depends on
-#' the number of rows.
+#' `cex = 1` with as many rows as needed.
+#'
+#' Group labels go below the strip, centred on their groups. If
+#' `"Group g"` labels would collide they are shortened to `"g"`, and any
+#' that still collide are stacked in extra rows.
+#'
+#' Must be called after `plot.new()` and before `plot.window()`, as the
+#' lower limit of the plot depends on the number of rows.
 #'
 #' @param pos Horizontal positions of the sorted fragments.
 #' @param xlim Horizontal limits of the plot.
 #' @param stripY Vertical position of the (top row of the) strip.
 #' @param numbered Draw numbered nodes?
+#' @param nodes Node data frame from `treeLayout()`.
 #'
 #' @return A list with `numbered`, the node size `cex`, the vertical
 #'   position `y` of each fragment, `bracketY` for the group brackets,
-#'   `labelGap` (the distance from the lowest row to the group labels) and
+#'   `groupLabels` (a data frame with `x`, `y`, `text` and `group`) and
 #'   `bottom`, the lower limit of the plot.
 #'
 #' @importFrom graphics par
 #' @noRd
-stripLayout = function(pos, xlim, stripY, numbered) {
+stripLayout = function(pos, xlim, stripY, numbered, nodes) {
   k = length(pos)
-  if (!numbered) {
-    return(list(
-      numbered = FALSE, cex = 1, y = rep(stripY, k), bracketY = stripY + 0.3,
-      labelGap = 0.1, bottom = stripY - 0.6
-    ))
-  }
-
   pin = par("pin")
   lineIn = par("cin")[2] * par("cex")
-  ## Positions in inches; the default axis style extends the range by 4%
-  ## on each side
-  posIn = (pos - min(pos)) * pin[1] / (1.08 * diff(xlim))
-  ## pch 21 has diameter 0.75 * cex line heights
-  diameter = function(cex) {
-    0.75 * cex * lineIn
-  }
-  cex = nodeCex(posIn, diameter)
-  diamIn = diameter(cex)
-  rows = dodgeRows(posIn, 1.02 * diamIn)
-  nRows = max(rows)
+  ## The default axis style extends the range by 4% on each side
+  inPerUnit = pin[1] / (1.08 * diff(xlim))
 
-  ## Enlarge the plot downwards to make room for the nodes
+  cex = 1
+  rows = rep(1L, k)
+  diamIn = 0
+  if (numbered) {
+    posIn = (pos - min(pos)) * inPerUnit
+    ## pch 21 has diameter 0.75 * cex line heights
+    diameter = function(cex) {
+      0.75 * cex * lineIn
+    }
+    cex = nodeCex(posIn, diameter)
+    diamIn = diameter(cex)
+    rows = dodgeRows(posIn, 1.02 * diamIn)
+  }
+
+  leaves = nodes[!nodes$split, ]
+  labels = groupLabelLayout(leaves$dataX * inPerUnit, leaves$group)
+  labelLineIn = 1.1 * 0.8 * lineIn
+
+  ## Enlarge the plot downwards to make room for extra rows. Plain points
+  ## and one row of labels fit in the base; numbered nodes need the lower
+  ## half of the top row, any further rows, and a row of labels below them.
   top = 0.5
-  base = top - (stripY - 0.6)
-  extraIn = diamIn * (1 + 1.05 * (nRows - 1L))
+  base = top - (stripY - 0.45)
+  extraIn = (max(labels$row) - 1L) * labelLineIn
+  if (numbered) {
+    base = top - (stripY - 0.1)
+    extraIn = extraIn + labelLineIn +
+      diamIn * (0.5 + 1.05 * (max(rows) - 1L))
+  }
   span = base / (1 - min(0.6, 1.08 * extraIn / pin[2]))
   unitsPerIn = 1.08 * span / pin[2]
-  radius = 0.5 * diamIn * unitsPerIn
-  gap = 1.05 * diamIn * unitsPerIn
+
+  y = rep(stripY, k)
+  bracketY = stripY + 0.3
+  labelY = stripY - 0.1
+  if (numbered) {
+    radius = 0.5 * diamIn * unitsPerIn
+    y = stripY - (rows - 1L) * 1.05 * diamIn * unitsPerIn
+    bracketY = stripY + radius + 0.15
+    labelY = min(y) - radius
+  }
 
   list(
-    numbered = TRUE, cex = cex,
-    y = stripY - (rows - 1L) * gap,
-    bracketY = stripY + radius + 0.15, labelGap = radius,
+    numbered = numbered, cex = cex, y = y, bracketY = bracketY,
+    groupLabels = data.frame(
+      x = leaves$dataX,
+      y = labelY - (labels$row - 1L) * labelLineIn * unitsPerIn,
+      text = labels$text, group = leaves$group
+    ),
     bottom = top - span
   )
+}
+
+#' Text and rows for the group labels
+#'
+#' @param centreIn Horizontal centres of the groups, in inches.
+#' @param group Group numbers.
+#'
+#' @return A list with the label `text` and the `row` (from 1) for each
+#'   group.
+#'
+#' @importFrom graphics strwidth
+#' @noRd
+groupLabelLayout = function(centreIn, group) {
+  text = paste("Group", group)
+  gap = max(strwidth(text, units = "inches", cex = 0.8)) + 0.1
+  rows = dodgeRows(centreIn, gap)
+  if (max(rows) > 1L) {
+    text = as.character(group)
+    gap = max(strwidth(text, units = "inches", cex = 0.8)) + 0.1
+    rows = dodgeRows(centreIn, gap)
+  }
+  list(text = text, row = rows)
 }
 
 #' Choose the size of numbered fragment nodes
@@ -294,33 +347,30 @@ inkOn = function(fill) {
 
 #' Draw and label the tree nodes
 #'
-#' @param nodes Node data frame from `skm2Tree()` with `xPos` and `yPos`.
+#' @param nodes Node data frame from `treeLayout()` with `yPos`.
 #' @param col Group colours.
-#' @param labels Add labels?
 #' @param cex Character expansion for labels.
 #'
 #' @return `NULL`, invisibly.
 #'
 #' @noRd
-drawTreeNodes = function(nodes, col, labels, cex) {
+drawTreeNodes = function(nodes, col, cex) {
   fill = rep("grey85", nrow(nodes))
   leaves = !nodes$split
   fill[leaves] = col[nodes$group[leaves]]
   points(nodes$xPos, nodes$yPos, pch = 21, bg = fill, cex = 1.5)
 
-  if (!labels) {
-    return(invisible(NULL))
-  }
-
   for (i in seq_len(nrow(nodes))) {
-    text(
-      nodes$xPos[i], nodes$yPos[i] + 0.12, paste0("n = ", nodes$n[i]),
-      pos = 4, cex = cex
-    )
-    text(
-      nodes$xPos[i], nodes$yPos[i] - 0.12, nodeStatLabel(nodes[i, ]),
-      pos = 4, cex = cex
-    )
+    x = nodes$xPos[i]
+    y = nodes$yPos[i]
+    if (nodes$label[i] == "full") {
+      text(x, y + 0.12, paste0("n = ", nodes$n[i]), pos = 4, cex = cex)
+      text(x, y - 0.12, nodeStatLabel(nodes[i, ]), pos = 4, cex = cex)
+    } else if (nodes$label[i] == "short") {
+      text(x, y, paste0("n = ", nodes$n[i]), pos = 4, cex = cex)
+    } else if (nodes$label[i] == "tiny") {
+      text(x, y, nodes$n[i], pos = 4, cex = cex)
+    }
   }
   invisible(NULL)
 }
