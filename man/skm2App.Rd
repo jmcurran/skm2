@@ -22,12 +22,17 @@ app you can:
 \item load measurements from a \code{.csv}, \code{.txt} or \code{.xlsx} file (the first
 column is used, and a header row is skipped), or type them in,
 separated by commas;
+\item load a \code{.td3} file saved by the original Windows program and choose
+one of its recovered samples to group (control samples are not
+offered). Examples are in \code{system.file("extdata", package = "skm2")};
 \item say whether they are refractive indices or match temperatures (the app
 guesses from the values);
-\item for temperatures, set up a calibration line converting temperature to
-refractive index, either fitted to reference glasses or entered
-directly, and save it by name for later sessions (see
-\code{\link[=skm2CalibrationPath]{skm2CalibrationPath()}});
+\item for temperatures, set up a calibration line
+\eqn{RI = a + bT} converting temperature to refractive index: enter
+the intercept and slope, import them from a \code{.ini} file with lines
+\verb{Slope=} and \verb{Intercept=} (as written by the old Windows program), or
+fit the line to reference glasses; then save it by name for later
+sessions (see \code{\link[=skm2CalibrationPath]{skm2CalibrationPath()}});
 \item choose the confidence level for each split (0.90, 0.95 or 0.99, that
 is \eqn{\alpha} = 0.1, 0.05 or 0.01) and the measurement standard
 deviation;

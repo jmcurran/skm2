@@ -57,3 +57,53 @@ test_that("dataTable sorts by refractive index", {
   expect_equal(tab[["Input row"]], c("1", "2"))
   expect_named(tab, c("Obs", "Input row", "Temp (\u00b0C)", "RI"))
 })
+
+test_that("the server imports intercept and slope from a .ini file", {
+  skip_if_not_installed("shiny")
+  path = file.path(withr::local_tempdir(), "cal.rds")
+  ini = withr::local_tempfile(fileext = ".ini")
+  writeLines(c("Slope=-0.00037016", "Intercept= 1.54380000"), ini)
+  shiny::testServer(appServer(path), {
+    session$setInputs(
+      source = "text", type = "temperature", level = "0.05", sigma = 4e-5,
+      scale = "rank", calMethod = "manual", calIntercept = NA,
+      calSlope = NA, text = "80, 81, 90"
+    )
+    session$setInputs(useText = 1)
+    expect_type(ri(), "character")
+
+    session$setInputs(calIni = list(name = "stagold.ini", datapath = ini))
+    ## updateNumericInput() only reaches the browser, so set the inputs as
+    ## the browser would
+    session$setInputs(calIntercept = 1.5438, calSlope = -0.00037016)
+    expect_equal(ri(), 1.5438 - 0.00037016 * c(80, 81, 90))
+  })
+})
+
+test_that("the server offers only the recovered samples of a .td3 file", {
+  skip_if_not_installed("shiny")
+  path = file.path(withr::local_tempdir(), "cal.rds")
+  td3Path = system.file("extdata", "verify.td3", package = "skm2")
+  shiny::testServer(appServer(path), {
+    session$setInputs(
+      source = "file", type = "ri", level = "0.01", sigma = 4e-5,
+      scale = "rank", calMethod = "manual", calIntercept = 1.5438,
+      calSlope = -0.00037016
+    )
+    session$setInputs(file = list(name = "verify.td3", datapath = td3Path))
+    expect_equal(
+      vapply(td3(), `[[`, character(1), "name"), c("R1", "R2", "R3")
+    )
+    expect_equal(raw(), c(71.11, 71.35, 71.00, 71.35, 71.16, 71.43))
+
+    session$setInputs(td3Sample = "2", type = "temperature")
+    expect_equal(rowIds(), c(1L, 2L, 3L, 5L, 6L, 7L))
+    session$setInputs(group = 1)
+    expect_equal(current()$nGroups, 2)
+  })
+})
+
+test_that("dataTable labels rows with the given ids", {
+  tab = dataTable(c(3, 1, 2), "ri", c(3, 1, 2), NULL, rows = c(4L, 7L, 9L))
+  expect_equal(tab[["Input row"]], c("7", "9", "4"))
+})

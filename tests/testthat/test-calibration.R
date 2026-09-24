@@ -21,3 +21,18 @@ test_that("calibrations can be saved, read and deleted", {
   expect_named(deleteCalibration("lab A", path), "lab B")
   expect_error(saveCalibration(" ", cal, path), "name")
 })
+
+test_that("readCalibrationIni reads the old Windows program's files", {
+  path = withr::local_tempfile(fileext = ".ini")
+  writeLines(c("Slope=-0.00037016", "Intercept= 1.54380000"), path)
+  cal = readCalibrationIni(path)
+  expect_equal(cal$intercept, 1.5438)
+  expect_equal(cal$slope, -0.00037016)
+  expect_equal(applyCalibration(70, cal), 1.5438 - 0.00037016 * 70)
+
+  writeLines(c("[GRIM]", "; comment", "intercept = 1.5", "SLOPE=-3e-4"), path)
+  expect_equal(readCalibrationIni(path)$slope, -3e-4)
+
+  writeLines("Slope=-0.00037016", path)
+  expect_error(readCalibrationIni(path), "'Intercept='")
+})

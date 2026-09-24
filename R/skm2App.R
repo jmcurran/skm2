@@ -6,12 +6,17 @@
 #' * load measurements from a `.csv`, `.txt` or `.xlsx` file (the first
 #'   column is used, and a header row is skipped), or type them in,
 #'   separated by commas;
+#' * load a `.td3` file saved by the original Windows program and choose
+#'   one of its recovered samples to group (control samples are not
+#'   offered). Examples are in `system.file("extdata", package = "skm2")`;
 #' * say whether they are refractive indices or match temperatures (the app
 #'   guesses from the values);
-#' * for temperatures, set up a calibration line converting temperature to
-#'   refractive index, either fitted to reference glasses or entered
-#'   directly, and save it by name for later sessions (see
-#'   [skm2CalibrationPath()]);
+#' * for temperatures, set up a calibration line
+#'   \eqn{RI = a + bT} converting temperature to refractive index: enter
+#'   the intercept and slope, import them from a `.ini` file with lines
+#'   `Slope=` and `Intercept=` (as written by the old Windows program), or
+#'   fit the line to reference glasses; then save it by name for later
+#'   sessions (see [skm2CalibrationPath()]);
 #' * choose the confidence level for each split (0.90, 0.95 or 0.99, that
 #'   is \eqn{\alpha} = 0.1, 0.05 or 0.01) and the measurement standard
 #'   deviation;
@@ -125,9 +130,10 @@ dataPanel = function() {
     shiny::conditionalPanel(
       "input.source == 'file'",
       shiny::fileInput(
-        "file", "One column of values (.csv, .txt or .xlsx)",
-        accept = c(".csv", ".txt", ".xlsx")
-      )
+        "file", "One column of values (.csv, .txt or .xlsx), or a .td3 file",
+        accept = c(".csv", ".txt", ".xlsx", ".td3")
+      ),
+      shiny::uiOutput("td3Ui")
     ),
     shiny::conditionalPanel(
       "input.source == 'text'",
@@ -167,8 +173,8 @@ calibrationPanel = function() {
       shiny::radioButtons(
         "calMethod", NULL,
         choices = c(
-          "Fit to reference glasses" = "fit",
-          "Enter intercept and slope" = "manual"
+          "Enter intercept and slope" = "manual",
+          "Fit to reference glasses" = "fit"
         )
       ),
       shiny::conditionalPanel(
@@ -184,8 +190,15 @@ calibrationPanel = function() {
       ),
       shiny::conditionalPanel(
         "input.calMethod == 'manual'",
-        shiny::numericInput("calIntercept", "Intercept", value = NA),
-        shiny::numericInput("calSlope", "Slope (per \u00b0C)", value = NA)
+        shiny::numericInput(
+          "calIntercept", "Intercept", value = NA, step = 1e-5
+        ),
+        shiny::numericInput(
+          "calSlope", "Slope (per \u00b0C)", value = NA, step = 1e-6
+        ),
+        shiny::fileInput(
+          "calIni", "Or import from a .ini file", accept = ".ini"
+        )
       ),
       shiny::strong(shiny::textOutput("calSummary")),
       shiny::br(),
@@ -201,13 +214,19 @@ calibrationPanel = function() {
 #'
 #' @return A Shiny server function.
 #'
+#' @importFrom stats setNames
+#' @importFrom tools file_path_sans_ext
 #' @noRd
 appServer = function(calPath = skm2CalibrationPath()) {
   function(input, output, session) {
     raw = shiny::reactiveVal(NULL)
+    rowIds = shiny::reactiveVal(NULL)
+    td3 = shiny::reactiveVal(NULL)
     savedCals = shiny::reactiveVal(readCalibrations(calPath))
 
-    setData = function(read) {
+    ## `read` returns the measurements; `rows` labels them in the table
+    ## (default 1, 2, ...) and `type` overrides the guessed type.
+    setData = function(read, rows = NULL, type = NULL) {
       x = tryCatch(read(), error = function(e) {
         shiny::showNotification(conditionMessage(e), type = "error")
         NULL
@@ -215,20 +234,76 @@ appServer = function(calPath = skm2CalibrationPath()) {
       if (is.null(x)) {
         return(invisible(NULL))
       }
+      if (is.null(rows)) {
+        rows = seq_along(x)
+      }
+      if (is.null(type)) {
+        type = guessMeasurementType(x)
+      }
       raw(x)
-      shiny::updateRadioButtons(session, "type",
-        selected = guessMeasurementType(x)
-      )
+      rowIds(rows)
+      shiny::updateRadioButtons(session, "type", selected = type)
     }
 
     shiny::observeEvent(input$file, {
-      setData(function() {
-        readMeasurements(
-          input$file$datapath, file_ext(input$file$name)
-        )
+      ext = tolower(file_ext(input$file$name))
+      if (ext != "td3") {
+        td3(NULL)
+        setData(function() {
+          readMeasurements(input$file$datapath, ext)
+        })
+        return()
+      }
+
+      samples = tryCatch(readTd3(input$file$datapath), error = function(e) {
+        shiny::showNotification(conditionMessage(e), type = "error")
+        NULL
       })
+      if (is.null(samples)) {
+        return()
+      }
+      recovered = Filter(function(smp) {
+        smp$type == "recovered" && length(smp$temperature) > 0L
+      }, samples)
+      if (length(recovered) == 0L) {
+        shiny::showNotification(
+          "The .td3 file has no recovered samples.", type = "error"
+        )
+        return()
+      }
+      td3(recovered)
+      useTd3Sample(1L)
     })
+
+    useTd3Sample = function(i) {
+      smp = td3()[[i]]
+      setData(function() {
+        smp$temperature
+      }, rows = smp$row, type = "temperature")
+    }
+
+    output$td3Ui = shiny::renderUI({
+      samples = td3()
+      if (is.null(samples)) {
+        return(NULL)
+      }
+      labels = vapply(samples, function(smp) {
+        sprintf("%s (%d fragments)", smp$name, length(smp$temperature))
+      }, character(1))
+      shiny::selectInput("td3Sample", "Recovered sample",
+        choices = setNames(as.character(seq_along(samples)), labels)
+      )
+    })
+
+    shiny::observeEvent(input$td3Sample, {
+      i = as.integer(input$td3Sample)
+      if (!is.null(td3()) && i <= length(td3())) {
+        useTd3Sample(i)
+      }
+    })
+
     shiny::observeEvent(input$useText, {
+      td3(NULL)
       setData(function() {
         parseMeasurements(input$text)
       })
@@ -292,6 +367,23 @@ appServer = function(calPath = skm2CalibrationPath()) {
           paste0("Saved calibration \"", trimws(input$calName), "\".")
         )
       }
+    })
+
+    shiny::observeEvent(input$calIni, {
+      cal = tryCatch(readCalibrationIni(input$calIni$datapath),
+        error = function(e) {
+          shiny::showNotification(conditionMessage(e), type = "error")
+          NULL
+        }
+      )
+      if (is.null(cal)) {
+        return()
+      }
+      shiny::updateNumericInput(session, "calIntercept", value = cal$intercept)
+      shiny::updateNumericInput(session, "calSlope", value = cal$slope)
+      shiny::updateTextInput(session, "calName",
+        value = file_path_sans_ext(input$calIni$name)
+      )
     })
 
     shiny::observeEvent(input$loadCal, {
@@ -400,7 +492,7 @@ appServer = function(calPath = skm2CalibrationPath()) {
       {
         x = raw()
         shiny::req(x)
-        dataTable(x, input$type, ri(), current())
+        dataTable(x, input$type, ri(), current(), rowIds())
       },
       align = "r", sanitize.text.function = identity
     )
@@ -445,12 +537,17 @@ appServer = function(calPath = skm2CalibrationPath()) {
 #' @param ri Refractive indices, or a message string if they are not
 #'   available (temperatures without a calibration).
 #' @param res The current `skm2` result, or `NULL`.
+#' @param rows Labels for the measurements in input order, such as the
+#'   spreadsheet rows of a `.td3` sample; `NULL` for 1, 2, ...
 #'
 #' @return A data frame of formatted columns, one row per measurement. The
 #'   `Group` column holds HTML, with a dot in the group's colour.
 #'
 #' @noRd
-dataTable = function(x, type, ri, res) {
+dataTable = function(x, type, ri, res, rows = NULL) {
+  if (is.null(rows)) {
+    rows = seq_along(x)
+  }
   ## Sort by RI when it is available; a negative calibration slope reverses
   ## the order of the temperatures.
   ord = order(x)
@@ -458,7 +555,7 @@ dataTable = function(x, type, ri, res) {
     ord = order(ri)
   }
   tab = data.frame(
-    Obs = as.character(seq_along(x)), "Input row" = as.character(ord),
+    Obs = as.character(seq_along(x)), "Input row" = as.character(rows[ord]),
     check.names = FALSE
   )
   if (identical(type, "temperature")) {
@@ -470,7 +567,8 @@ dataTable = function(x, type, ri, res) {
   if (!is.null(res)) {
     g = res$groups[ord]
     tab$Group = sprintf(
-      '<span style="color:%s">&#9679;</span> %d', skm2Palette(res$nGroups)[g], g
+      '<span style="color:%s">&#9679;</span> %d',
+      skm2Palette(res$nGroups)[g], g
     )
   }
   tab

@@ -38,6 +38,50 @@ fitCalibration = function(temperature, ri) {
   )
 }
 
+#' Read a calibration line from a .ini file
+#'
+#' Reads the `Slope` and `Intercept` of a temperature to refractive index
+#' calibration from a `.ini` file such as those written by the original
+#' Windows program:
+#'
+#' ```
+#' Slope=-0.00037016
+#' Intercept= 1.54380000
+#' ```
+#'
+#' Keys are not case sensitive. Section headers (`[...]`), comments
+#' (starting with `;` or `#`) and other keys are ignored.
+#'
+#' @param path Path to the file.
+#'
+#' @return A calibration: a list with `intercept`, `slope` and `rSquared`
+#'   (`NA`).
+#'
+#' @importFrom tools toTitleCase
+#' @noRd
+readCalibrationIni = function(path) {
+  lines = trimws(readLines(path, warn = FALSE))
+  lines = lines[grepl("=", lines, fixed = TRUE) & !grepl("^[;#[]", lines)]
+  keys = tolower(trimws(sub("=.*$", "", lines)))
+  values = suppressWarnings(as.numeric(trimws(sub("^[^=]*=", "", lines))))
+
+  getValue = function(key) {
+    v = values[keys == key]
+    if (length(v) != 1L || is.na(v)) {
+      stop(
+        "The .ini file must have exactly one numeric '",
+        toTitleCase(key), "=' line.",
+        call. = FALSE
+      )
+    }
+    v
+  }
+  list(
+    intercept = getValue("intercept"), slope = getValue("slope"),
+    rSquared = NA_real_
+  )
+}
+
 #' Convert temperatures to refractive indices
 #'
 #' @param temperature Numeric vector of temperatures.
