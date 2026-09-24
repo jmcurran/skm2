@@ -15,7 +15,11 @@
 #'   (1997) The grouping problem in forensic glass analysis: a divisive
 #'   approach. *Forensic Science International*, **85**, 1--14.
 #' @seealso [crit_table], [skm2_table()]
-"balpha_1997"
+#' @docType data
+#' @keywords datasets
+#' @name balpha_1997
+#' @usage balpha_1997
+NULL
 
 #' SKM2 critical values
 #'
@@ -32,4 +36,8 @@
 #'   \eqn{\alpha}. Attributes `lower` and `upper` give approximate 95% Monte
 #'   Carlo intervals and `nsim` the number of simulations.
 #' @seealso [balpha_1997], [skm2_table()], [skm2_make_table()]
-"crit_table"
+#' @docType data
+#' @keywords datasets
+#' @name crit_table
+#' @usage crit_table
+NULL

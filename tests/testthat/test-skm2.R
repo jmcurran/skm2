@@ -40,7 +40,8 @@ test_that("k = 2 critical values are exact and close to the old table", {
 
 test_that("simulated table is close to the original", {
   tab <- skm2_make_table(k = c(5, 10), nsim = 20000, seed = 1)
-  expect_equal(unname(tab), unname(balpha_1997[c("5", "10"), ]),
+  ## as.vector() drops the lower/upper/nsim/seed attributes as well as names
+  expect_equal(as.vector(tab), as.vector(balpha_1997[c("5", "10"), ]),
                tolerance = 0.05)
 })
 

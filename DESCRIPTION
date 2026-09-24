@@ -2,7 +2,7 @@ Package: skm2
 Type: Package
 Title: Divisive Grouping of Glass Refractive Indices (SKM2)
 Version: 0.1.0
-Authors@R: person("First", "Last", email = "first.last@example.com",
+Authors@R: person("James", "Curran", email = "j.curran@auckland.ac.nz",
                   role = c("aut", "cre"))
 Description: Implements the Scott-Knott Modification 2 (SKM2) divisive
     algorithm for grouping recovered glass fragments by refractive index,
@@ -14,7 +14,7 @@ Encoding: UTF-8
 LazyData: true
 Depends: R (>= 4.0.0)
 Imports: stats, parallel, tools, utils
-Suggests: testthat (>= 3.0.0), devtools, usethis
+Suggests: testthat (>= 3.0.0), cli, devtools, usethis
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.2
+Config/roxygen2/version: 8.0.0

@@ -82,8 +82,8 @@ skm2_cores <- function() {
 #' Each value of \eqn{k} gets its own L'Ecuyer-CMRG random number stream,
 #' derived from `seed`, so the result for a given `seed` is the same whatever
 #' the number of cores. The caller's random number generator state is
-#' restored afterwards. Larger \eqn{k} are dispatched first with load
-#' balancing, since they take longest.
+#' restored afterwards. In parallel runs the values of \eqn{k} are sent to
+#' the workers in batches, largest first, since they take longest.
 #'
 #' @param k Integer vector of sample sizes (the original table is `2:99`).
 #' @param alpha Numeric vector of test sizes; these become the columns.
@@ -95,6 +95,11 @@ skm2_cores <- function() {
 #'   Small jobs are always run serially, since starting workers would take
 #'   longer than the simulation. Parallel runs use [parallel::makeCluster()],
 #'   which works on all platforms.
+#' @param progress Show a progress bar? Defaults to [interactive()]. Uses
+#'   the \pkg{cli} package (with an estimated time remaining) if it is
+#'   installed, and [utils::txtProgressBar()] otherwise. Progress is
+#'   measured in simulated values, so it reflects the time taken by each
+#'   \eqn{k} rather than the number of \eqn{k} completed.
 #'
 #' @return A numeric matrix with rows named by `k` and columns by `alpha`,
 #'   in the same layout as [crit_table], so it can be passed to the `table`
@@ -116,7 +121,7 @@ skm2_cores <- function() {
 #' }
 skm2_make_table <- function(k = 2:99, alpha = c(0.1, 0.05, 0.01),
                             nsim = 1e5, seed = NULL, exact2 = TRUE,
-                            cores = skm2_cores()) {
+                            cores = skm2_cores(), progress = interactive()) {
   k <- as.integer(k)
   stopifnot(length(k) >= 1, all(k >= 2),
             all(alpha > 0 & alpha < 1), nsim * min(alpha) >= 1)
@@ -166,15 +171,33 @@ skm2_make_table <- function(k = 2:99, alpha = c(0.1, 0.05, 0.01),
       list(alpha = alpha, nsim = nsim, exact2 = exact2,
            sim = sim, quant = quant),
       parent = globalenv())
-    cl <- parallel::makeCluster(cores)
-    on.exit(parallel::stopCluster(cl), add = TRUE)
-    run <- order(k, decreasing = TRUE)            # longest jobs first
-    res <- vector("list", length(k))
-    res[run] <- parallel::parLapplyLB(cl, tasks[run], one_k)
   } else {
     sim   <- skm2_sim_lambda
     quant <- skm2_quantiles
-    res <- lapply(tasks, one_k)
+  }
+
+  ## --- progress, measured in simulated values (the cost of each k)
+  wt <- ifelse(exact2 & k == 2L, 0, k)
+  pb <- .make_progress(sum(wt), progress && sum(wt) > 0,
+                       sprintf("Simulating %d table rows", length(k)))
+  on.exit(pb$close(), add = TRUE)
+  res <- vector("list", length(k))
+
+  if (cores > 1L) {
+    cl <- parallel::makeCluster(cores)
+    on.exit(parallel::stopCluster(cl), add = TRUE)
+    ## One task per worker per batch, largest k first, so the batches are
+    ## well balanced and the bar can move after each one.
+    run <- order(k, decreasing = TRUE)
+    for (b in split(run, ceiling(seq_along(run) / cores))) {
+      res[b] <- parallel::parLapply(cl, tasks[b], one_k)
+      pb$tick(sum(wt[b]))
+    }
+  } else {
+    for (i in seq_along(tasks)) {
+      res[[i]] <- one_k(tasks[[i]])
+      pb$tick(wt[i])
+    }
   }
 
   grab <- function(what) {
@@ -204,4 +227,33 @@ skm2_crit <- function(k, alpha, nsim, table) {
     .skm2_cache[[key]] <- skm2_critical(k, alpha, nsim)
   }
   .skm2_cache[[key]]
+}
+
+## A minimal progress bar: cli if available (with ETA), else txtProgressBar.
+## Returns a list with tick(n) and close(). The cli bar is attached to the
+## caller's frame so it survives until the caller finishes.
+.make_progress <- function(total, show, label = "Simulating",
+                           envir = parent.frame()) {
+  noop <- list(tick = function(n) invisible(NULL),
+               close = function() invisible(NULL))
+  if (!isTRUE(show)) return(noop)
+
+  if (requireNamespace("cli", quietly = TRUE)) {
+    id <- cli::cli_progress_bar(
+      name = label, total = total, clear = FALSE, .envir = envir,
+      format = paste("{cli::pb_name} {cli::pb_bar} {cli::pb_percent}",
+                     "| {cli::pb_elapsed} elapsed | ETA {cli::pb_eta}"))
+    return(list(
+      tick  = function(n) cli::cli_progress_update(id = id, inc = n,
+                                                   .envir = envir),
+      close = function() cli::cli_progress_done(id = id, .envir = envir)))
+  }
+
+  bar <- utils::txtProgressBar(min = 0, max = total, style = 3)
+  done <- 0
+  list(tick  = function(n) {
+         done <<- done + n
+         utils::setTxtProgressBar(bar, done)
+       },
+       close = function() close(bar))
 }

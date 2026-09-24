@@ -50,7 +50,8 @@ skm2_table_path <- function() {
     "Simulating critical values for k = 2..99 with nsim = %s ",
     "using %d core(s). This may take a few minutes."),
     format(nsim, big.mark = ",", scientific = FALSE), cores))
-  tab  <- skm2_make_table(nsim = nsim, seed = seed, cores = cores)
+  tab  <- skm2_make_table(nsim = nsim, seed = seed, cores = cores,
+                          progress = TRUE)
   path <- skm2_table_path()
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
   saveRDS(tab, path)
