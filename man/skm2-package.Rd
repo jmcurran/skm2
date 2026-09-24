@@ -7,8 +7,8 @@
 \description{
 Implements the SKM2 algorithm of Triggs et al. (1997). The main functions
 are \code{\link[=skm2]{skm2()}}, which groups a set of refractive indices, and
-\code{\link[=skm2_table]{skm2_table()}}, which returns (or regenerates) the table of critical
-values. The built-in tables are \link{crit_table} and \link{balpha_1997}.
+\code{\link[=skm2Table]{skm2Table()}}, which returns (or regenerates) the table of critical
+values. The built-in tables are \link{critTable} and \link{balpha1997}.
 }
 \references{
 Triggs, C.M., Curran, J.M., Buckleton, J.S. and Walsh, K.A.J.
@@ -19,11 +19,11 @@ Scott, A.J. and Knott, M. (1974) A cluster analysis method for grouping
 means in the analysis of variance. \emph{Biometrics}, \strong{30}, 507--512.
 }
 \author{
-\strong{Maintainer}: First Last \email{first.last@example.com}
+\strong{Maintainer}: James Curran \email{j.curran@auckland.ac.nz}
 
 Authors:
 \itemize{
-  \item First Last \email{first.last@example.com}
+  \item James Curran \email{j.curran@auckland.ac.nz}
 }
 
 }

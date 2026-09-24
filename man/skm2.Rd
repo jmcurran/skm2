@@ -4,7 +4,7 @@
 \alias{skm2}
 \title{Group glass fragments by refractive index using SKM2}
 \usage{
-skm2(x, sigma = 4e-05, alpha = 0.01, nsim = 10000, table = skm2_table())
+skm2(x, sigma = 4e-05, alpha = 0.01, nsim = 10000, table = skm2Table())
 }
 \arguments{
 \item{x}{Numeric vector of refractive indices. Temperatures must be
@@ -21,8 +21,8 @@ the default here; the worked example in the paper uses 0.05.}
 values are cached for the session.}
 
 \item{table}{Matrix of critical values with rows named by \eqn{k} and
-columns by \eqn{\alpha}, such as \link{crit_table}, \link{balpha_1997} or the
-result of \code{\link[=skm2_make_table]{skm2_make_table()}}. Defaults to \code{\link[=skm2_table]{skm2_table()}}, which uses
+columns by \eqn{\alpha}, such as \link{critTable}, \link{balpha1997} or the
+result of \code{\link[=skm2MakeTable]{skm2MakeTable()}}. Defaults to \code{\link[=skm2Table]{skm2Table()}}, which uses
 the built-in table and offers to regenerate it if it is missing.}
 }
 \value{
@@ -30,11 +30,12 @@ A list with components
 \describe{
 \item{\code{groups}}{integer group label for each element of \code{x}, in the
 input order. Groups are numbered in increasing refractive index.}
-\item{\code{n_groups}}{the number of groups found.}
+\item{\code{nGroups}}{the number of groups found.}
 \item{\code{tests}}{a data frame with one row per test performed: the tree
-depth, the positions (in sorted order) of the subgroup tested, its
-size, \eqn{\lambda^*}, the critical value, where the split was made
-and whether it was made.}
+\code{depth}, the positions \code{from} and \code{to} (in sorted order) of the
+subgroup tested, its size \code{n}, \eqn{\lambda^*} (\code{lambda}), the
+critical value (\code{crit}), the position after which the split was
+made (\code{splitAfter}) and whether it was made (\code{split}).}
 }
 }
 \description{
@@ -49,13 +50,13 @@ subgroup until no further splits are made.
 }
 \examples{
 set.seed(1)
-s <- 4e-5
-x <- c(rnorm(6, 1.5180, s), rnorm(5, 1.5180 + 5 * s, s))
-res <- skm2(x)
+s = 4e-5
+x = c(rnorm(6, 1.5180, s), rnorm(5, 1.5180 + 5 * s, s))
+res = skm2(x)
 res$groups
 res$tests
 skm2(x, alpha = 0.05)$groups
-skm2(x, table = balpha_1997)$groups   # original 1997 critical values
+skm2(x, table = balpha1997)$groups
 }
 \references{
 Triggs, C.M., Curran, J.M., Buckleton, J.S. and Walsh, K.A.J.
@@ -63,5 +64,5 @@ Triggs, C.M., Curran, J.M., Buckleton, J.S. and Walsh, K.A.J.
 approach. \emph{Forensic Science International}, \strong{85}, 1--14.
 }
 \seealso{
-\code{\link[=skm2_table]{skm2_table()}}, \code{\link[=skm2_make_table]{skm2_make_table()}}, \link{crit_table}
+\code{\link[=skm2Table]{skm2Table()}}, \code{\link[=skm2MakeTable]{skm2MakeTable()}}, \link{critTable}
 }

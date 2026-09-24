@@ -1,6 +1,6 @@
 ## Critical values used by the original C implementation (Balpha[][] in group.c).
-## See ?balpha_1997.
-balpha_1997 <- matrix(c(
+## See ?balpha1997.
+balpha1997 = matrix(c(
   3.728066,  5.331927,  9.294696,
   5.737300,  7.381586, 11.813583,
   7.385166,  9.564952, 13.459815,
@@ -99,5 +99,6 @@ balpha_1997 <- matrix(c(
 104.345606,109.747515,120.452565,
 105.506427,110.787754,121.338839,
 105.991049,111.378697,123.342810),
-  ncol = 3, byrow = TRUE,
+  ncol = 3,
+  byrow = TRUE,
   dimnames = list(as.character(2:99), c("0.1", "0.05", "0.01")))
