@@ -159,11 +159,16 @@ drawStrip = function(nodes, pos, col, strip) {
 
 #' Layout of the fragment strip
 #'
-#' Plain points sit in a single row. Numbered nodes are made as large as
-#' the spacing allows (up to `cex = 3.5`); when that would make them too
-#' small to read they are staggered over two or three rows. Must be called
-#' after `plot.new()` and before `plot.window()`, as the lower limit of the
-#' plot depends on the number of rows.
+#' Plain points sit in a single row. Numbered nodes are dodged so that no
+#' two overlap: each node goes in the first row, counting down from the
+#' top, in which it clears the previous node by a full diameter, so tied
+#' or close values stack vertically. Node size is chosen as the largest
+#' (up to `cex = 3.5`) that fits in one row; if that is too small to read
+#' (below `cex = 2.4`), two and then three rows are tried, and failing
+#' that the nodes get the largest size that fits in three rows, or
+#' `cex = 1` with as many rows as needed. Must be called after `plot.new()`
+#' and before `plot.window()`, as the lower limit of the plot depends on
+#' the number of rows.
 #'
 #' @param pos Horizontal positions of the sorted fragments.
 #' @param xlim Horizontal limits of the plot.
@@ -188,33 +193,88 @@ stripLayout = function(pos, xlim, stripY, numbered) {
 
   pin = par("pin")
   lineIn = par("cin")[2] * par("cex")
-  spacingIn = Inf
-  if (k > 1L) {
-    ## the default axis style extends the range by 4% on each side
-    spacing = diff(range(pos)) / (k - 1L)
-    spacingIn = spacing * pin[1] / (1.08 * diff(xlim))
-  }
+  ## Positions in inches; the default axis style extends the range by 4%
+  ## on each side
+  posIn = (pos - min(pos)) * pin[1] / (1.08 * diff(xlim))
   ## pch 21 has diameter 0.75 * cex line heights
-  oneRow = 0.95 * spacingIn / (0.75 * lineIn)
-  rows = min(3L, max(1L, ceiling(2.4 / oneRow)))
-  cex = min(3.5, max(1, rows * oneRow))
-  diamIn = 0.75 * cex * lineIn
+  diameter = function(cex) {
+    0.75 * cex * lineIn
+  }
+  cex = nodeCex(posIn, diameter)
+  diamIn = diameter(cex)
+  rows = dodgeRows(posIn, 1.02 * diamIn)
+  nRows = max(rows)
 
   ## Enlarge the plot downwards to make room for the nodes
   top = 0.5
   base = top - (stripY - 0.6)
-  extraIn = diamIn * (1 + 0.9 * (rows - 1L))
+  extraIn = diamIn * (1 + 1.05 * (nRows - 1L))
   span = base / (1 - min(0.6, 1.08 * extraIn / pin[2]))
   unitsPerIn = 1.08 * span / pin[2]
   radius = 0.5 * diamIn * unitsPerIn
-  gap = 0.9 * diamIn * unitsPerIn
+  gap = 1.05 * diamIn * unitsPerIn
 
   list(
     numbered = TRUE, cex = cex,
-    y = stripY - ((seq_len(k) - 1L) %% rows) * gap,
+    y = stripY - (rows - 1L) * gap,
     bracketY = stripY + radius + 0.15, labelGap = radius,
     bottom = top - span
   )
+}
+
+#' Choose the size of numbered fragment nodes
+#'
+#' @param posIn Sorted horizontal positions, in inches.
+#' @param diameter Function giving the node diameter in inches for a
+#'   `cex`.
+#' @param readable Smallest `cex` that is comfortable to read.
+#' @param maxRows Most rows to use before falling back to `cex = 1`.
+#'
+#' @return A `cex` between 1 and 3.5.
+#'
+#' @noRd
+nodeCex = function(posIn, diameter, readable = 2.4, maxRows = 3L) {
+  sizes = seq(3.5, 1, by = -0.05)
+  rowsNeeded = vapply(sizes, function(cex) {
+    max(dodgeRows(posIn, 1.02 * diameter(cex)))
+  }, integer(1))
+
+  for (r in seq_len(maxRows)) {
+    fits = sizes[rowsNeeded <= r]
+    if (length(fits) > 0L && fits[1] >= readable) {
+      return(fits[1])
+    }
+  }
+  fits = sizes[rowsNeeded <= maxRows]
+  if (length(fits) > 0L) {
+    return(fits[1])
+  }
+  1
+}
+
+#' Assign sorted points to rows so that none overlap
+#'
+#' Greedy first-fit: each point goes in the first row whose last point is
+#' at least `gap` to its left, or in a new row if there is none.
+#'
+#' @param x Sorted positions.
+#' @param gap Minimum distance between points in the same row.
+#'
+#' @return Integer row numbers, starting at 1.
+#'
+#' @noRd
+dodgeRows = function(x, gap) {
+  rows = integer(length(x))
+  rowEnd = numeric(0)
+  for (i in seq_along(x)) {
+    r = which(x[i] - rowEnd >= gap)[1]
+    if (is.na(r)) {
+      r = length(rowEnd) + 1L
+    }
+    rowEnd[r] = x[i]
+    rows[i] = r
+  }
+  rows
 }
 
 #' Black or white text, whichever reads better on a fill colour
