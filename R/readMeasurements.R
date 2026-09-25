@@ -44,16 +44,22 @@ cleanMeasurements = function(values) {
 #' Guess whether measurements are refractive indices or temperatures
 #'
 #' Glass refractive indices lie between about 1.4 and 1.8; GRIM match
-#' temperatures are tens of degrees Celsius.
+#' temperatures are tens of degrees Celsius. So values between 1.3 and 2
+#' are taken to be refractive indices and anything else a temperature.
 #'
 #' @param x Numeric vector.
 #'
-#' @return `"ri"` or `"temperature"`.
+#' @return `"ri"` if all of `x` look like refractive indices,
+#'   `"temperature"` if none do, and `"mixed"` otherwise.
 #'
 #' @noRd
 guessMeasurementType = function(x) {
-  if (all(x > 1.3 & x < 2)) {
+  isRi = x > 1.3 & x < 2
+  if (all(isRi)) {
     return("ri")
   }
-  "temperature"
+  if (!any(isRi)) {
+    return("temperature")
+  }
+  "mixed"
 }

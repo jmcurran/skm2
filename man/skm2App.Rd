@@ -21,15 +21,17 @@ app you can:
 \itemize{
 \item load measurements from a \code{.csv}, \code{.txt} or \code{.xlsx} file, or type them
 in, separated by commas. A file can hold several samples, either with
-a column named \code{label} and one named \code{temp} (one row per
+a column named \code{label} and one named \code{temp} (or \code{ri}; one row per
 measurement), or with one column per sample, optionally headed by the
 sample names (otherwise they are called Sample 1, Sample 2, ...);
 \item load a \code{.td3} file saved by the original Windows program;
 \item when a file has several samples, choose one or more of them, control
 or recovered, to group together (the first recovered sample, or the
-first sample, is chosen to start with). Examples are in \code{system.file("extdata", package = "skm2")};
+first sample, is chosen to start with). Examples of every format are
+in \code{system.file("extdata", package = "skm2")};
 \item say whether they are refractive indices or match temperatures (the app
-guesses from the values);
+guesses from the values: between 1.3 and 2 is a refractive index, and
+it warns if the values look like a mixture);
 \item for temperatures, set up a calibration line
 \eqn{RI = a + bT} converting temperature to refractive index: enter
 the intercept and slope, import them from a \code{.ini} file with lines

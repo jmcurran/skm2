@@ -5,15 +5,17 @@
 #'
 #' * load measurements from a `.csv`, `.txt` or `.xlsx` file, or type them
 #'   in, separated by commas. A file can hold several samples, either with
-#'   a column named `label` and one named `temp` (one row per
+#'   a column named `label` and one named `temp` (or `ri`; one row per
 #'   measurement), or with one column per sample, optionally headed by the
 #'   sample names (otherwise they are called Sample 1, Sample 2, ...);
 #' * load a `.td3` file saved by the original Windows program;
 #' * when a file has several samples, choose one or more of them, control
 #'   or recovered, to group together (the first recovered sample, or the
-#'   first sample, is chosen to start with). Examples are in `system.file("extdata", package = "skm2")`;
+#'   first sample, is chosen to start with). Examples of every format are
+#'   in `system.file("extdata", package = "skm2")`;
 #' * say whether they are refractive indices or match temperatures (the app
-#'   guesses from the values);
+#'   guesses from the values: between 1.3 and 2 is a refractive index, and
+#'   it warns if the values look like a mixture);
 #' * for temperatures, set up a calibration line
 #'   \eqn{RI = a + bT} converting temperature to refractive index: enter
 #'   the intercept and slope, import them from a `.ini` file with lines
@@ -246,12 +248,28 @@ appServer = function(calPath = skm2CalibrationPath()) {
         rows = seq_along(x)
       }
       if (is.null(type)) {
-        type = guessMeasurementType(x)
+        type = guessType(x)
       }
       raw(x)
       rowIds(rows)
       sampleIds(samples)
       shiny::updateRadioButtons(session, "type", selected = type)
+    }
+
+    ## Guess the measurement type, warning if the values are mixed
+    guessType = function(x) {
+      type = guessMeasurementType(x)
+      if (type != "mixed") {
+        return(type)
+      }
+      shiny::showNotification(
+        paste(
+          "Some values look like refractive indices (between 1.3 and 2)",
+          "and some like temperatures. Check the data, and the type below."
+        ),
+        type = "warning", duration = NULL
+      )
+      "temperature"
     }
 
     shiny::observeEvent(input$file, {
@@ -278,7 +296,7 @@ appServer = function(calPath = skm2CalibrationPath()) {
       ## values in the file, so the type doesn't change with the selection
       type = "temperature"
       if (ext != "td3") {
-        type = guessMeasurementType(unlist(lapply(samples, `[[`, "value")))
+        type = guessType(unlist(lapply(samples, `[[`, "value")))
       }
       fileSamples(samples)
       fileType(type)

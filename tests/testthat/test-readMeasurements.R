@@ -10,4 +10,5 @@ test_that("parseMeasurements splits on commas, spaces and new lines", {
 test_that("guessMeasurementType tells RI from temperature", {
   expect_equal(guessMeasurementType(c(1.518, 1.52)), "ri")
   expect_equal(guessMeasurementType(c(85.1, 90.3)), "temperature")
+  expect_equal(guessMeasurementType(c(1.518, 85.1)), "mixed")
 })

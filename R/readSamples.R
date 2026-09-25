@@ -4,9 +4,12 @@
 #' `.csv`, `.txt`, `.xlsx` or `.td3` file. `.td3` files are read with
 #' `readTd3()`. The other files can be laid out in either of two ways:
 #'
-#' * **Long:** a header row with a column named `label` and one named
-#'   `temp` (in any order and any case; other columns are ignored). Each
-#'   row is one measurement, and rows with the same label form a sample.
+#' * **Long:** a header row with a column named `label` and one value
+#'   column named `temp`, `temperature`, `ri` or `value` (in any order and
+#'   any case; other columns are ignored). Each row is one measurement,
+#'   and rows with the same label form a sample. The column name does not
+#'   decide whether the values are temperatures or refractive indices;
+#'   that is guessed from the values (see `guessMeasurementType()`).
 #' * **Wide:** each column is a sample. If the first row contains text it
 #'   is taken as the sample names, and a blank name becomes `"Sample j"`
 #'   for column `j`; otherwise the samples are named `"Sample 1"`,
@@ -120,9 +123,9 @@ sampleTable = function(cells) {
 
   header = tolower(first)
   labelCol = which(header == "label")
-  tempCol = which(header == "temp")
-  if (length(labelCol) == 1L && length(tempCol) == 1L) {
-    return(longSamples(cells[-1, , drop = FALSE], labelCol, tempCol))
+  valueCol = which(header %in% c("temp", "temperature", "ri", "value"))
+  if (length(labelCol) == 1L && length(valueCol) == 1L) {
+    return(longSamples(cells[-1, , drop = FALSE], labelCol, valueCol))
   }
   wideSamples(cells[-1, , drop = FALSE], first)
 }
@@ -130,18 +133,18 @@ sampleTable = function(cells) {
 #' Samples from a long table
 #'
 #' @param body Data rows of the table (no header).
-#' @param labelCol,tempCol Columns holding the labels and values.
+#' @param labelCol,valueCol Columns holding the labels and values.
 #'
 #' @return A list of samples, in order of first appearance.
 #'
 #' @noRd
-longSamples = function(body, labelCol, tempCol) {
-  rows = which(!is.na(body[, tempCol]))
+longSamples = function(body, labelCol, valueCol) {
+  rows = which(!is.na(body[, valueCol]))
   label = body[rows, labelCol]
-  value = sampleNumbers(body[rows, tempCol], sprintf("row %d", rows))
+  value = sampleNumbers(body[rows, valueCol], sprintf("row %d", rows))
   if (anyNA(label)) {
     stop(sprintf(
-      "Row %d has a temp but no label.", rows[is.na(label)][1]
+      "Row %d has a value but no label.", rows[is.na(label)][1]
     ), call. = FALSE)
   }
   if (length(value) == 0L) {

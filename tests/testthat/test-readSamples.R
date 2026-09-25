@@ -55,7 +55,7 @@ test_that("long files are split by label, whatever the column order", {
 
   expect_error(
     readSamples(writeCsv(c("label,temp", "C1,71.1", ",71.2"))),
-    "Row 2 has a temp but no label"
+    "Row 2 has a value but no label"
   )
 })
 
@@ -64,17 +64,53 @@ test_that("the example files give the same samples in every format", {
   example = function(name) {
     readSamples(system.file("extdata", name, package = "skm2", mustWork = TRUE))
   }
-  td3 = example("verify.td3")
-  for (name in c(
-    "verifyLong.csv", "verifyLong.xlsx", "verifyWide.csv", "verifyWide.xlsx"
-  )) {
-    smp = example(name)
-    expect_equal(sampleNames(smp), sampleNames(td3), info = name)
-    expect_equal(
-      lapply(smp, `[[`, "value"), lapply(td3, `[[`, "value"),
-      info = name
-    )
+  values = function(samples) {
+    lapply(samples, `[[`, "value")
   }
+  versions = list(
+    verify = c(
+      "verifyLong.csv", "verifyLong.xlsx", "verifyWide.csv", "verifyWide.xlsx"
+    ),
+    case = c("caseLong.csv", "caseWide.xlsx"),
+    johnston = c("johnstonLong.xlsx", "johnstonWide.csv"),
+    madeup = c("madeupLong.csv", "madeupWide.xlsx")
+  )
+  for (td3Name in names(versions)) {
+    td3 = example(paste0(td3Name, ".td3"))
+    for (name in versions[[td3Name]]) {
+      smp = example(name)
+      expect_equal(sampleNames(smp), sampleNames(td3), info = name)
+      expect_equal(values(smp), values(td3), info = name)
+      expect_equal(guessMeasurementType(unlist(values(smp))), "temperature")
+    }
+  }
+
+  ## The RI versions use the calibration line from the old program
+  cal = list(intercept = 1.5438, slope = -0.00037016)
+  riFiles = c(case = "caseRI.csv", johnston = "johnstonRI.xlsx")
+  for (td3Name in names(riFiles)) {
+    td3 = example(paste0(td3Name, ".td3"))
+    ri = example(riFiles[[td3Name]])
+    expect_equal(sampleNames(ri), sampleNames(td3))
+    expect_equal(
+      values(ri),
+      lapply(values(td3), function(v) {
+        round(applyCalibration(v, cal), 6)
+      })
+    )
+    expect_equal(guessMeasurementType(unlist(values(ri))), "ri")
+  }
+})
+
+test_that("the long layout accepts ri, temperature or value columns", {
+  for (col in c("RI", "temperature", "Value")) {
+    lines = c(paste0("label,", col), "C1,1.518", "R1,1.519")
+    smp = readSamples(writeCsv(lines))
+    expect_equal(sampleNames(smp), c("C1", "R1"), info = col)
+  }
+  ## two value columns is ambiguous, so the file is read as wide
+  smp = readSamples(writeCsv(c("label,temp,ri", "C1,71.1,1.518")))
+  expect_equal(sampleNames(smp), c("temp", "ri"))
 })
 
 test_that("td3 files go to readTd3 and other types are refused", {
