@@ -4,3 +4,8 @@
 ^data-raw$
 ^\.claude$
 ^CLAUDE\.md$
+^cran-comments\.md$
+^developer-notes$
+^\.github$
+^doc$
+^Meta$

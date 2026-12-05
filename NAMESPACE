@@ -11,34 +11,44 @@ export(skm2Palette)
 export(skm2Table)
 export(skm2TablePath)
 importFrom(grDevices,col2rgb)
-importFrom(graphics,axis)
-importFrom(graphics,par)
-importFrom(graphics,plot.new)
-importFrom(graphics,plot.window)
-importFrom(graphics,points)
-importFrom(graphics,segments)
-importFrom(graphics,strwidth)
-importFrom(graphics,text)
-importFrom(graphics,title)
-importFrom(parallel,detectCores)
-importFrom(parallel,makeCluster)
-importFrom(parallel,nextRNGStream)
-importFrom(parallel,parLapply)
-importFrom(parallel,stopCluster)
-importFrom(stats,coef)
-importFrom(stats,isoreg)
-importFrom(stats,lm)
-importFrom(stats,qchisq)
-importFrom(stats,rnorm)
-importFrom(stats,setNames)
-importFrom(tools,R_user_dir)
-importFrom(tools,file_ext)
-importFrom(tools,file_path_sans_ext)
-importFrom(tools,toTitleCase)
-importFrom(utils,askYesNo)
-importFrom(utils,data)
-importFrom(utils,getTxtProgressBar)
-importFrom(utils,head)
-importFrom(utils,read.table)
-importFrom(utils,setTxtProgressBar)
-importFrom(utils,txtProgressBar)
+importFrom(graphics,
+  axis,
+  par,
+  plot.new,
+  plot.window,
+  points,
+  segments,
+  strwidth,
+  text,
+  title
+)
+importFrom(parallel,
+  detectCores,
+  makeCluster,
+  nextRNGStream,
+  parLapply,
+  stopCluster
+)
+importFrom(stats,
+  coef,
+  isoreg,
+  lm,
+  qchisq,
+  rnorm,
+  setNames
+)
+importFrom(tools,
+  R_user_dir,
+  file_ext,
+  file_path_sans_ext,
+  toTitleCase
+)
+importFrom(utils,
+  askYesNo,
+  data,
+  getTxtProgressBar,
+  head,
+  read.table,
+  setTxtProgressBar,
+  txtProgressBar
+)

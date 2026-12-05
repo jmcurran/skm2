@@ -18,6 +18,14 @@ approach. \emph{Forensic Science International}, \strong{85}, 1--14.
 Scott, A.J. and Knott, M. (1974) A cluster analysis method for grouping
 means in the analysis of variance. \emph{Biometrics}, \strong{30}, 507--512.
 }
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/jmcurran/skm2}
+  \item Report bugs at \url{https://github.com/jmcurran/skm2/issues}
+}
+
+}
 \author{
 \strong{Maintainer}: James Curran \email{j.curran@auckland.ac.nz}
 

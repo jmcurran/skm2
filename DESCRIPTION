@@ -11,11 +11,21 @@ Description: Implements the Scott-Knott Modification 2 (SKM2) divisive
     the table of critical values by simulation, and a 'shiny' app for
     interactive grouping.
 License: GPL (>= 3)
+URL: https://github.com/jmcurran/skm2
+BugReports: https://github.com/jmcurran/skm2/issues
 Encoding: UTF-8
 LazyData: true
 Depends: R (>= 4.0.0)
 Imports: graphics, grDevices, parallel, stats, tools, utils
-Suggests: testthat (>= 3.0.0), cli, devtools, readxl, shiny, usethis, withr
+Suggests:
+    cli,
+    knitr,
+    readxl,
+    rmarkdown,
+    shiny,
+    testthat (>= 3.0.0),
+    withr
+VignetteBuilder: knitr
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
-Config/roxygen2/version: 8.0.0
+Config/roxygen2/version: 8.1.1

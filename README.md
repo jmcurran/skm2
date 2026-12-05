@@ -4,6 +4,19 @@ R implementation of the SKM2 divisive grouping algorithm for forensic glass
 refractive indices (Triggs, Curran, Buckleton & Walsh, 1997, *Forensic
 Science International* 85:1-14).
 
+## Installation
+
+```r
+# install.packages("remotes")
+remotes::install_github("jmcurran/skm2")
+```
+
+To build the vignette as well, use
+`remotes::install_github("jmcurran/skm2", build_vignettes = TRUE)` and then
+`vignette("skm2")`.
+
+## Use
+
 ```r
 library(skm2)
 res = skm2(ri)                       # ri = vector of refractive indices
@@ -22,12 +35,15 @@ skm2Table(regenerate = TRUE,         # regenerate and save your own table,
 skm2App()                            # needs shiny; readxl for .xlsx files
 ```
 
-Load a single column of refractive indices or match temperatures (.csv,
-.txt or .xlsx), or type them in. Temperatures are converted with a
-calibration line, fitted to reference glasses or entered directly; saved
-calibrations are kept at `skm2CalibrationPath()`. Choose the level (0.90,
-0.95, 0.99) and click **Group** to see the splitting tree, with each
-fragment numbered in sorted order and coloured by group.
+Load refractive indices or match temperatures from a file, or type them in.
+Files can be `.csv`, `.txt` or `.xlsx`, either with one column per sample or
+in a long layout with a `label` column, or `.td3` files from the original
+Windows program; examples of each are in `inst/extdata`. When a file holds
+several samples, any of them can be chosen and pooled. Temperatures are
+converted with a calibration line, fitted to reference glasses or entered
+directly; saved calibrations are kept at `skm2CalibrationPath()`. Choose the
+level (0.90, 0.95, 0.99) and click **Group** to see the splitting tree, with
+each fragment numbered in sorted order and coloured by group.
 
 ## Critical value tables
 

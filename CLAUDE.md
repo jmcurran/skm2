@@ -6,6 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 An R package implementing the SKM2 divisive grouping algorithm for forensic glass refractive indices (Triggs, Curran, Buckleton & Walsh, 1997).
 
+## Developer notes
+
+`developer-notes/STATUS.md` (where things stand, next steps) and `developer-notes/LOG.md` (dated log). Read them first; update and commit them before finishing. The folder is excluded from the build.
+
 ## Commands
 
 Run these from the package root:

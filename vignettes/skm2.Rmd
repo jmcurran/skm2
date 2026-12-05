@@ -1,0 +1,135 @@
+---
+title: "Grouping glass fragments with SKM2"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Grouping glass fragments with SKM2}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 5)
+```
+
+Glass recovered from a suspect may have come from more than one source. Before
+the recovered fragments can be compared with a control sample, they have to be
+divided into groups that plausibly share a source. SKM2 (Triggs, Curran,
+Buckleton and Walsh, 1997) does this using the refractive index (RI) of each
+fragment. It is a divisive method: all the fragments start in one group, and
+groups are split in two for as long as the split is statistically significant.
+
+```{r setup}
+library(skm2)
+```
+
+## The algorithm
+
+The refractive indices are sorted. For a group of $k$ fragments, every split
+into a lower and an upper part is considered, and the one with the largest
+between-group sum of squares $B_0$ is chosen. The test statistic is
+
+$$\lambda^* = \frac{\pi B_0}{2(\pi - 2)\sigma^2},$$
+
+where $\sigma$ is the standard deviation of a single RI measurement. If
+$\lambda^*$ exceeds the critical value $\lambda^*(\alpha; k)$ the group is
+split, and each part is tested in the same way. Groups of one fragment are
+never tested.
+
+## A simulated example
+
+Here six fragments come from one window and five from another, whose RIs
+differ by five measurement standard deviations.
+
+```{r}
+set.seed(1)
+s = 4e-5
+x = c(rnorm(6, 1.5180, s), rnorm(5, 1.5180 + 5 * s, s))
+res = skm2(x, sigma = s)
+res
+```
+
+The printed tree shows each test: the number of fragments, their range,
+$\lambda^*$ and the critical value. The group of each fragment, in the
+order given, is in `res$groups`, and every test performed is in `res$tests`.
+
+```{r}
+res$groups
+res$tests
+```
+
+`plot()` draws the same tree above a strip of the fragments, coloured by group.
+
+```{r}
+plot(res)
+```
+
+With `scale = "rank"` the fragments are evenly spaced in sorted order, which
+helps when many have nearly the same RI.
+
+```{r}
+plot(res, scale = "rank")
+```
+
+## Casework data
+
+The package includes example files in several formats. `caseRI.csv` holds 66
+recovered fragments, one per row, with a `label` and an `ri` column.
+
+```{r}
+path = system.file("extdata", "caseRI.csv", package = "skm2")
+case = read.csv(path)
+head(case)
+caseRes = skm2(case$ri, alpha = 0.05)
+caseRes$nGroups
+table(caseRes$groups)
+```
+
+```{r, fig.height = 6}
+plot(caseRes)
+```
+
+## The test level
+
+`alpha` is the size of each test. The original program used 0.01, the
+default here; the worked example in the paper uses 0.05. A larger `alpha`
+splits more readily and so tends to give more groups.
+
+```{r}
+sapply(c(0.1, 0.05, 0.01), function(a) skm2(case$ri, alpha = a)$nGroups)
+```
+
+## Critical values
+
+By default `skm2()` uses `critTable`, which was simulated with 1,000,000
+samples for each $k$ from 2 to 99. The values from the original 1997 program,
+which used 10,000 samples, are in `balpha1997`. They are 1 to 5% higher, so
+the test they give is slightly conservative.
+
+```{r}
+head(critTable)
+head(balpha1997)
+```
+
+Values for larger $k$, or for other levels of `alpha`, are simulated when they
+are needed and kept for the rest of the session. `skm2MakeTable()` builds a
+table by simulation, and `skm2Table(regenerate = TRUE)` builds one and saves
+it for future sessions.
+
+## The interactive app
+
+`skm2App()` starts a 'shiny' app that does all of the above without code. It
+reads `.csv`, `.txt` and `.xlsx` files (one column per sample, or a long
+layout with a label column) and `.td3` files from the original Windows
+program. Match temperatures can be converted to RIs with a calibration line,
+which can be fitted to reference glasses and saved by name.
+
+```{r, eval = FALSE}
+skm2App()
+```
+
+## Reference
+
+Triggs, C.M., Curran, J.M., Buckleton, J.S. and Walsh, K.A.J. (1997) The
+grouping problem in forensic glass analysis: a divisive approach. *Forensic
+Science International*, **85**, 1--14.
