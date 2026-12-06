@@ -20,8 +20,9 @@ Newest first. Earlier entries are summarised from the commit messages.
   all R-hub platforms OK except nosuggests, which fails only on rebuilding
   the vignette without `rmarkdown` (expected). Skipped the macOS builder at
   James's request.
-- Decided the first CRAN release will be version 1.0.0; the bump happens at
-  submission.
+- Bumped to 1.0.0 and submitted to CRAN (built tarball 105.5 KB). Used the
+  steps of `devtools::submit_cran()` directly because its yes/no prompts
+  cannot be answered from Claude Code.
 - Why: James was unsure whether the next step was CRAN or hosting the app;
   CRAN came first as the smaller job, and it also gives labs an easy way to
   run the app locally.

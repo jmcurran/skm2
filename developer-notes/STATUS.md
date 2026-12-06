@@ -2,6 +2,9 @@
 
 Last updated: 2026-12-06
 
+**Version 1.0.0 submitted to CRAN on 2026-12-06; awaiting the
+confirmation email click and then CRAN's review.**
+
 ## Where things stand
 
 - The algorithm, the `skm2` class with its print and plot methods, the
@@ -27,10 +30,13 @@ Last updated: 2026-12-06
    James finds it never works; R-hub covers macOS.
 2. Optionally add a GitHub Actions R CMD check workflow
    (`usethis::use_github_action("check-standard")`).
-3. At submission: set the version to 1.0.0 in `DESCRIPTION` and the
-   `NEWS.md` heading (James's decision, 2026-12-06), update
-   `cran-comments.md`, re-run the checks, then submit with
-   `devtools::submit_cran()`.
+3. Submitted 1.0.0 on 2026-12-06 (`CRAN-SUBMISSION` records the commit).
+   James must click the link in CRAN's confirmation email. If CRAN asks for
+   changes, fix them, bump to 1.0.1 only if already accepted (otherwise
+   resubmit 1.0.0 and say what changed at the top of `cran-comments.md`).
+   Once accepted: `usethis::use_github_release()` to tag it, then bump the
+   development version to 1.0.0.9000 and add a `# skm2 (development
+   version)` heading to `NEWS.md`.
 4. Later, perhaps: host the app. Calibrations are saved in the user's own
    R data folder, so on a shared server they would be shared between users
    and lost on restart; decide first whether to keep them per session or let
