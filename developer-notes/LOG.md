@@ -15,6 +15,10 @@ Newest first. Earlier entries are summarised from the commit messages.
 - App: Sensitivity tab; sigma input in units of 1e-5, set by clicking the
   plot; the grouping follows sigma and level after Group has been clicked
   (previously any change cleared it).
+- Following James's review: a Log/Linear switch for the sensitivity plot
+  in the app, and shorter tables. Real data give one interval per split
+  (about 56 for `caseRI.csv`), so `print()` and the app show a window
+  centred on the current sigma, with counts of the intervals left out.
 - Tests compare with `skm2()` over a grid and at every step boundary for
   alpha 0.1, 0.05 and 0.01, on simulated data and `caseRI.csv`.
 - `devtools::check(cran = TRUE)`: 0 errors, 0 warnings, 0 notes.

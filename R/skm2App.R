@@ -33,8 +33,9 @@
 #'   straight away;
 #' * on the **Sensitivity** tab, see how the number of groups depends on
 #'   the standard deviation (see [skm2Sensitivity()]), at the chosen level
-#'   or at all three, with the intervals over which it is constant. Click
-#'   the plot to set the standard deviation.
+#'   or at all three, on a log or linear scale, with the intervals around
+#'   the current standard deviation over which it is constant. Click the
+#'   plot to set the standard deviation.
 #'
 #' The app needs the \pkg{shiny} package, and \pkg{readxl} to read `.xlsx`
 #' files.
@@ -146,8 +147,10 @@ sensitivityPanel = function() {
       "standard deviation; the grouping follows it."
     ),
     shiny::checkboxInput("sensAll", "Show all three levels", FALSE),
-    shiny::checkboxInput("sensLog", "Log scale for the standard deviation",
-      TRUE
+    shiny::radioButtons(
+      "sensScale", "Scale for the standard deviation",
+      choices = c("Log" = "log", "Linear" = "linear"),
+      selected = "log", inline = TRUE
     ),
     shiny::plotOutput("sensPlot", height = 400, click = "sensClick"),
     shiny::strong(shiny::textOutput("sensSummary")),
@@ -632,7 +635,7 @@ appServer = function(calPath = skm2CalibrationPath()) {
         sigma = NULL
       }
       par(mar = c(4.1, 4.1, 1, 1))
-      plot(sens, sigma = sigma, logX = isTRUE(input$sensLog))
+      plot(sens, sigma = sigma, logX = !identical(input$sensScale, "linear"))
     })
 
     shiny::observeEvent(input$sensClick, {
@@ -655,13 +658,9 @@ appServer = function(calPath = skm2CalibrationPath()) {
       {
         sens = sensitivity()
         shiny::req(!is.character(sens))
-        tab = sensitivityTable(sens, settings()$alpha)
-        names(tab) = c(
-          "\u03c3 from (\u00d7 10\u207b\u2075)", "to", "Groups"
-        )
-        tab
+        sensitivityAppTable(sens, settings()$alpha, settings()$sigma)
       },
-      align = "r"
+      align = "r", sanitize.text.function = identity
     )
 
     output$status = shiny::renderText({
@@ -797,6 +796,44 @@ sensitivitySummary = function(sens, sigma, alpha) {
   sprintf("%d group%s %s (level %s)", n, pluralS(n), range,
     format(1 - alpha, nsmall = 2)
   )
+}
+
+#' The table of sigma intervals shown in the app
+#'
+#' Shows up to `n` intervals around the one holding `sigma`, which is in
+#' bold, with a row at either end saying how many more there are.
+#'
+#' @param sens An `skm2Sensitivity` object.
+#' @param alpha The level in use; one of `sens$alpha`.
+#' @param sigma The standard deviation in use, or `NA`.
+#' @param n The most intervals to show.
+#'
+#' @return A data frame of character columns holding HTML.
+#'
+#' @noRd
+sensitivityAppTable = function(sens, alpha, sigma, n = 11) {
+  tab = sensitivityTable(sens, chooseAlpha(sens, alpha), sigma, n, digits = 2)
+  out = data.frame(
+    from = tab$from, to = tab$to, groups = as.character(tab$nGroups)
+  )
+  bold = tab$current
+  out[bold, ] = lapply(out[bold, , drop = FALSE], function(v) {
+    paste0("<strong>", v, "</strong>")
+  })
+  more = function(k, which) {
+    data.frame(
+      from = sprintf("<em>%d more with %s \u03c3</em>", k, which),
+      to = "", groups = ""
+    )
+  }
+  if (attr(tab, "before") > 0L) {
+    out = rbind(more(attr(tab, "before"), "smaller"), out)
+  }
+  if (attr(tab, "after") > 0L) {
+    out = rbind(out, more(attr(tab, "after"), "larger"))
+  }
+  names(out) = c("\u03c3 from (\u00d7 10\u207b\u2075)", "to", "Groups")
+  out
 }
 
 #' Sample chosen when a file with several samples is loaded

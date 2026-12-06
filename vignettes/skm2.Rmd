@@ -118,12 +118,14 @@ therefore a step function of $\sigma$ that falls as $\sigma$ grows.
 sens = skm2Sensitivity(case$ri, alpha = c(0.1, 0.05, 0.01))
 ```
 
-`print(sens)` lists every interval of $\sigma$ and the number of groups. Here
-are the intervals between 2 and 10 $\times 10^{-5}$ at $\alpha = 0.05$:
+Printing the result lists the intervals of $\sigma$ over which the number of
+groups is constant. There are many, so only those around
+$\sigma = 4 \times 10^{-5}$ are shown, and the interval holding it is marked.
+`print(sens, n = Inf)` shows them all, and `sens$steps` holds the exact
+values.
 
 ```{r}
-st = sens$steps
-st[st$alpha == 0.05 & st$sigmaUpper > 2e-5 & st$sigmaLower < 10e-5, ]
+print(skm2Sensitivity(case$ri, alpha = 0.05), n = 9)
 ```
 
 The plot shows the number of groups against $\sigma$, one line for each
@@ -147,8 +149,9 @@ identical(g, skm2(case$ri, sigma = 3e-5, alpha = 0.05)$groups)
 max(g)
 ```
 
-In the app, the **Sensitivity** tab shows the same plot and table for the
-samples chosen. Clicking the plot sets $\sigma$, and the grouping follows.
+In the app, the **Sensitivity** tab shows the same plot, on a log or linear
+scale, and the intervals around the current $\sigma$, for the samples chosen.
+Clicking the plot sets $\sigma$, and the grouping follows.
 
 ## Critical values
 

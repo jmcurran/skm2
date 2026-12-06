@@ -49,8 +49,9 @@ grouped, changing the level or the standard deviation regroups them
 straight away;
 \item on the \strong{Sensitivity} tab, see how the number of groups depends on
 the standard deviation (see \code{\link[=skm2Sensitivity]{skm2Sensitivity()}}), at the chosen level
-or at all three, with the intervals over which it is constant. Click
-the plot to set the standard deviation.
+or at all three, on a log or linear scale, with the intervals around
+the current standard deviation over which it is constant. Click the
+plot to set the standard deviation.
 }
 
 The app needs the \pkg{shiny} package, and \pkg{readxl} to read \code{.xlsx}

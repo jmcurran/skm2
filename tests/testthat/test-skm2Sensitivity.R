@@ -165,3 +165,24 @@ test_that("print and plot work", {
   expect_invisible(plot(sens))
   expect_invisible(plot(sens, logX = TRUE, sigma = NULL))
 })
+
+test_that("print shows a window of intervals around sigma", {
+  path = system.file("extdata", "caseRI.csv", package = "skm2")
+  sens = skm2Sensitivity(utils::read.csv(path)$ri, alpha = 0.05)
+  out = capture.output(print(sens, n = 5))
+  expect_true(any(grepl("smaller sigma", out)))
+  expect_true(any(grepl("larger sigma", out)))
+  marked = grep("<- sigma", out, value = TRUE)
+  expect_length(marked, 1)
+  expect_match(marked, " 15 ")
+  all = capture.output(print(sens, n = Inf))
+  expect_false(any(grepl("interval", all)))
+  expect_length(all, 3 + nrow(sens$steps) + 1)
+})
+
+test_that("windowRows stays inside the table", {
+  expect_equal(windowRows(5, 3, 10), 1:5)
+  expect_equal(windowRows(20, 1, 5), 1:5)
+  expect_equal(windowRows(20, 20, 5), 16:20)
+  expect_equal(windowRows(20, 10, 5), 8:12)
+})

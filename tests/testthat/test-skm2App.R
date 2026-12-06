@@ -50,7 +50,7 @@ test_that("the sensitivity tab follows the data, level and sigma", {
     session$setInputs(
       source = "text", type = "ri", level = "0.05", sigma = 4,
       scale = "rank", calMethod = "fit", calTemps = "", calRis = "",
-      sensAll = FALSE, sensLog = FALSE, text = paste(x, collapse = ", ")
+      sensAll = FALSE, sensScale = "log", text = paste(x, collapse = ", ")
     )
     expect_type(sensitivity(), "character")
     session$setInputs(useText = 1)
@@ -77,7 +77,7 @@ test_that("sensitivitySummary describes the interval holding sigma", {
   mid = (st$sigmaLower[2] + st$sigmaUpper[2]) / 2
   expect_match(
     sensitivitySummary(sens, mid, 0.05),
-    sprintf("^%d groups for σ between", st$nGroups[2])
+    sprintf("^%d groups for \u03c3 between", st$nGroups[2])
   )
   expect_match(sensitivitySummary(sens, 1e-9, 0.05), "below")
   expect_match(sensitivitySummary(sens, 1, 0.05), "^1 group for .* or more")
@@ -233,4 +233,15 @@ test_that("dataTable adds a Sample column for .td3 data", {
 test_that("dataTable labels rows with the given ids", {
   tab = dataTable(c(3, 1, 2), "ri", c(3, 1, 2), NULL, rows = c(4L, 7L, 9L))
   expect_equal(tab[["Input row"]], c("7", "9", "4"))
+})
+
+test_that("the app table shows a window around sigma", {
+  path = system.file("extdata", "caseRI.csv", package = "skm2")
+  sens = skm2Sensitivity(utils::read.csv(path)$ri, alpha = 0.05)
+  tab = sensitivityAppTable(sens, 0.05, 4e-5, n = 5)
+  expect_equal(nrow(tab), 7)
+  expect_match(tab[1, 1], "more with smaller")
+  expect_match(tab[7, 1], "more with larger")
+  expect_equal(tab[4, 3], "<strong>15</strong>")
+  expect_equal(nrow(sensitivityAppTable(sens, 0.05, NA, n = 5)), 6)
 })

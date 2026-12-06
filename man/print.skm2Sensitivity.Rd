@@ -4,10 +4,15 @@
 \alias{print.skm2Sensitivity}
 \title{Print an SKM2 sensitivity analysis}
 \usage{
-\method{print}{skm2Sensitivity}(x, digits = 3, ...)
+\method{print}{skm2Sensitivity}(x, sigma = 4e-05, n = 15, digits = 3, ...)
 }
 \arguments{
 \item{x}{An object of class \code{skm2Sensitivity}, from \code{\link[=skm2Sensitivity]{skm2Sensitivity()}}.}
+
+\item{sigma}{The value of \eqn{\sigma} to centre the table on and mark,
+or \code{NULL} to show the largest values of \eqn{\sigma} with no mark.}
+
+\item{n}{The most intervals to show for each level; \code{Inf} for all.}
 
 \item{digits}{Significant digits for \eqn{\sigma}.}
 
@@ -20,11 +25,15 @@
 Prints, for each level, the intervals of \eqn{\sigma} over which the
 number of groups is constant. \eqn{\sigma} is shown in units of
 \eqn{10^{-5}}. Each interval includes its lower end but not its upper
-end.
+end. With many fragments there are many intervals, so by default only
+\code{n} of them are shown, centred on the interval that holds \code{sigma}, which
+is marked.
 }
 \examples{
 x = c(1.51800, 1.51801, 1.51803, 1.51830, 1.51832, 1.51833)
-skm2Sensitivity(x, alpha = c(0.05, 0.01), table = balpha1997)
+sens = skm2Sensitivity(x, alpha = c(0.05, 0.01), table = balpha1997)
+sens
+print(sens, sigma = 1e-5, n = 3)
 }
 \seealso{
 \code{\link[=skm2Sensitivity]{skm2Sensitivity()}}, \code{\link[=plot.skm2Sensitivity]{plot.skm2Sensitivity()}}

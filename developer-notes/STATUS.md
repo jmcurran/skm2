@@ -40,10 +40,13 @@ Added, not yet merged into `master`:
   `sigma < sigmaCrit` gives the same result as `lambda > crit`, even exactly at
   step boundaries. The tests check this at every boundary for `caseRI.csv`
   and for simulated data.
-- `skm2GroupsAt()`, `print()` (sigma in units of 1e-5) and `plot()` (step
-  plot; `logX`; one line per alpha; vertical line at `sigma`).
-- App: Sensitivity tab (step plot, log scale by default, optional all three
-  levels, table, one-line summary). Clicking the plot sets sigma. There is
+- `skm2GroupsAt()`, `print()` (sigma in units of 1e-5; shows `n = 15`
+  intervals centred on `sigma = 4e-5`, marked, with counts of those left
+  out; `n = Inf` for all) and `plot()` (step plot; `logX`; one line per
+  alpha; vertical line at `sigma`).
+- App: Sensitivity tab (step plot with a Log/Linear switch, log by default;
+  optional all three levels; table of the 11 intervals around the current
+  sigma, which is in bold; one-line summary). Clicking the plot sets sigma. There is
   still one sigma input, in the sidebar, now in units of 1e-5. Behaviour
   change: after Group is clicked, changing sigma or the level regroups
   straight away. Only new data need Group again.
