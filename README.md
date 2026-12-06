@@ -1,4 +1,4 @@
-# skm2
+# skm2 <img src="man/figures/logo.png" align="right" height="139" alt="skm2 logo" />
 
 R implementation of the SKM2 divisive grouping algorithm for forensic glass
 refractive indices (Triggs, Curran, Buckleton & Walsh, 1997, *Forensic

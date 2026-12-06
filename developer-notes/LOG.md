@@ -23,6 +23,11 @@ Newest first. Earlier entries are summarised from the commit messages.
 - Bumped to 1.0.0 and submitted to CRAN (built tarball 105.5 KB). Used the
   steps of `devtools::submit_cran()` directly because its yes/no prompts
   cannot be answered from Claude Code.
+- Added a hex logo (`man/figures/logo.png`, drawn by `data-raw/logo.R` with
+  base graphics and 'ragg'): a splitting tree in the style of `plot.skm2()`
+  with clusters of glass chips in `skm2Palette()` colours at the leaves.
+  Shown in the README. Added after the CRAN submission, so it will first
+  ship in the next release.
 - Why: James was unsure whether the next step was CRAN or hosting the app;
   CRAN came first as the smaller job, and it also gives labs an easy way to
   run the app locally.
