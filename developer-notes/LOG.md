@@ -15,6 +15,13 @@ Newest first. Earlier entries are summarised from the commit messages.
   (several samples, long and wide layouts, `.td3`).
 - Added `developer-notes/` (`STATUS.md`, this log); excluded from the build.
 - `devtools::check(cran = TRUE)` gives 0 errors, 0 warnings, 0 notes.
+- Platform checks: win-builder R-devel and R-release, 1 NOTE each (new
+  submission; author names flagged as misspelled). Added the R-hub workflow;
+  all R-hub platforms OK except nosuggests, which fails only on rebuilding
+  the vignette without `rmarkdown` (expected). Skipped the macOS builder at
+  James's request.
+- Decided the first CRAN release will be version 1.0.0; the bump happens at
+  submission.
 - Why: James was unsure whether the next step was CRAN or hosting the app;
   CRAN came first as the smaller job, and it also gives labs an easy way to
   run the app locally.

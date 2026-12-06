@@ -18,14 +18,19 @@ Last updated: 2026-12-06
 
 ## Next steps
 
-1. Check on other platforms: `devtools::check_win_devel()`,
-   `devtools::check_mac_release()`, and R-hub (`rhub::rhub_check()`, which
-   needs a GitHub Actions workflow). These upload the package, so do them
-   when James says to.
+1. Platform checks done (2026-12-06): win-builder R-devel and R-release give
+   only the usual new-submission NOTE (author names flagged as misspelled,
+   explained in `cran-comments.md`). R-hub (`.github/workflows/rhub.yaml`):
+   OK on linux, ubuntu-release, ubuntu-next, windows, macos, macos-arm64.
+   The nosuggests run fails only because the vignette needs `rmarkdown`;
+   examples and tests pass without Suggests. The macOS builder is skipped:
+   James finds it never works; R-hub covers macOS.
 2. Optionally add a GitHub Actions R CMD check workflow
    (`usethis::use_github_action("check-standard")`).
-3. Update `cran-comments.md` with the results, then submit with
-   `devtools::release()` or `devtools::submit_cran()`.
+3. At submission: set the version to 1.0.0 in `DESCRIPTION` and the
+   `NEWS.md` heading (James's decision, 2026-12-06), update
+   `cran-comments.md`, re-run the checks, then submit with
+   `devtools::submit_cran()`.
 4. Later, perhaps: host the app. Calibrations are saved in the user's own
    R data folder, so on a shared server they would be shared between users
    and lost on restart; decide first whether to keep them per session or let
@@ -34,4 +39,4 @@ Last updated: 2026-12-06
 
 ## Open questions
 
-- Version for the first CRAN release: 0.1.0 (current) or 1.0.0.
+- None at present.
