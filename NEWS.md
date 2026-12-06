@@ -1,3 +1,19 @@
+# skm2 (development version)
+
+## Sensitivity to sigma
+
+* `skm2Sensitivity()` finds the number of groups for every value of the
+  measurement standard deviation sigma at once, from a single splitting tree.
+  It works for several levels of alpha together. Its `print()` method lists
+  the intervals of sigma over which the number of groups is constant, and its
+  `plot()` method draws the number of groups against sigma as a step plot.
+* `skm2GroupsAt()` gives the groups at any sigma from a sensitivity analysis.
+  They are always identical to those from `skm2()`.
+* `skm2App()` has a new Sensitivity tab with the step plot, the table of
+  intervals and a one-line summary for the samples chosen. Clicking the plot
+  sets sigma. Sigma is now entered in units of 1e-5, and once the data have
+  been grouped, changing sigma or the level regroups them straight away.
+
 # skm2 1.0.0
 
 First release.

@@ -15,7 +15,7 @@ test_that("the server groups typed RIs", {
   path = file.path(withr::local_tempdir(), "cal.rds")
   shiny::testServer(appServer(path), {
     session$setInputs(
-      source = "text", type = "ri", level = "0.05", sigma = 4e-5,
+      source = "text", type = "ri", level = "0.05", sigma = 4,
       scale = "rank", calMethod = "fit", calTemps = "", calRis = "",
       text = "1.5185, 1.5180, 1.51851, 1.51801, 1.5190, 1.51901"
     )
@@ -27,9 +27,62 @@ test_that("the server groups typed RIs", {
     expect_s3_class(current(), "skm2")
     expect_equal(current()$alpha, 0.05)
 
+    ## the grouping follows the level and the standard deviation
     session$setInputs(level = "0.01")
+    expect_equal(current()$alpha, 0.01)
+    session$setInputs(sigma = 2.5)
+    expect_equal(current()$sigma, 2.5e-5)
+    session$setInputs(sigma = 0)
+    expect_null(current())
+    session$setInputs(sigma = 4)
+
+    ## new data need Group to be clicked again
+    session$setInputs(text = "1.5185, 1.5180, 1.5190", useText = 2)
     expect_null(current())
   })
+})
+
+test_that("the sensitivity tab follows the data, level and sigma", {
+  skip_if_not_installed("shiny")
+  path = file.path(withr::local_tempdir(), "cal.rds")
+  x = c(1.5185, 1.5180, 1.51851, 1.51801, 1.5190, 1.51901)
+  shiny::testServer(appServer(path), {
+    session$setInputs(
+      source = "text", type = "ri", level = "0.05", sigma = 4,
+      scale = "rank", calMethod = "fit", calTemps = "", calRis = "",
+      sensAll = FALSE, sensLog = FALSE, text = paste(x, collapse = ", ")
+    )
+    expect_type(sensitivity(), "character")
+    session$setInputs(useText = 1)
+    expect_s3_class(sensitivity(), "skm2Sensitivity")
+    expect_equal(sensitivity()$alpha, 0.05)
+
+    session$setInputs(sensAll = TRUE)
+    expect_setequal(sensitivity()$alpha, c(0.1, 0.05, 0.01))
+    expect_equal(sensitivity()$alpha[1], 0.05)
+
+    session$setInputs(group = 1)
+    expect_equal(
+      current()$groups,
+      skm2GroupsAt(sensitivity(), 4e-5, alpha = 0.05)
+    )
+    expect_match(output$sensSummary, "^3 groups for")
+  })
+})
+
+test_that("sensitivitySummary describes the interval holding sigma", {
+  x = c(1.51800, 1.51801, 1.51803, 1.51830, 1.51832, 1.51833)
+  sens = skm2Sensitivity(x, alpha = 0.05, table = balpha1997)
+  st = sens$steps
+  mid = (st$sigmaLower[2] + st$sigmaUpper[2]) / 2
+  expect_match(
+    sensitivitySummary(sens, mid, 0.05),
+    sprintf("^%d groups for σ between", st$nGroups[2])
+  )
+  expect_match(sensitivitySummary(sens, 1e-9, 0.05), "below")
+  expect_match(sensitivitySummary(sens, 1, 0.05), "^1 group for .* or more")
+  one = skm2Sensitivity(1.518, alpha = 0.05, table = balpha1997)
+  expect_match(sensitivitySummary(one, 4e-5, 0.05), "every")
 })
 
 test_that("the server converts temperatures with a calibration", {
@@ -37,7 +90,7 @@ test_that("the server converts temperatures with a calibration", {
   path = file.path(withr::local_tempdir(), "cal.rds")
   shiny::testServer(appServer(path), {
     session$setInputs(
-      source = "text", type = "temperature", level = "0.05", sigma = 4e-5,
+      source = "text", type = "temperature", level = "0.05", sigma = 4,
       scale = "rank", calMethod = "fit", calTemps = "", calRis = "",
       text = "80, 81, 90"
     )
@@ -65,7 +118,7 @@ test_that("the server imports intercept and slope from a .ini file", {
   writeLines(c("Slope=-0.00037016", "Intercept= 1.54380000"), ini)
   shiny::testServer(appServer(path), {
     session$setInputs(
-      source = "text", type = "temperature", level = "0.05", sigma = 4e-5,
+      source = "text", type = "temperature", level = "0.05", sigma = 4,
       scale = "rank", calMethod = "manual", calIntercept = NA,
       calSlope = NA, text = "80, 81, 90"
     )
@@ -86,7 +139,7 @@ test_that("the server pools any chosen samples from a .td3 file", {
   td3Path = system.file("extdata", "verify.td3", package = "skm2")
   shiny::testServer(appServer(path), {
     session$setInputs(
-      source = "file", type = "ri", level = "0.01", sigma = 4e-5,
+      source = "file", type = "ri", level = "0.01", sigma = 4,
       scale = "rank", calMethod = "manual", calIntercept = 1.5438,
       calSlope = -0.00037016, calName = ""
     )
@@ -119,7 +172,7 @@ test_that("the server reads several samples from a csv file", {
   csvPath = system.file("extdata", "verifyWide.csv", package = "skm2")
   shiny::testServer(appServer(path), {
     session$setInputs(
-      source = "file", type = "ri", level = "0.05", sigma = 4e-5,
+      source = "file", type = "ri", level = "0.05", sigma = 4,
       scale = "rank", calMethod = "manual", calIntercept = 1.5438,
       calSlope = -0.00037016, calName = ""
     )
@@ -143,7 +196,7 @@ test_that("a single-column file needs no sample picker", {
   csvPath = withr::local_tempfile(fileext = ".csv")
   writeLines(c("RI", "1.5180", "1.5181", "1.5190"), csvPath)
   shiny::testServer(appServer(path), {
-    session$setInputs(type = "temperature", level = "0.05", sigma = 4e-5)
+    session$setInputs(type = "temperature", level = "0.05", sigma = 4)
     session$setInputs(file = list(name = "ri.csv", datapath = csvPath))
     expect_equal(raw(), c(1.5180, 1.5181, 1.5190))
     expect_equal(fileType(), "ri")
@@ -156,7 +209,7 @@ test_that("the server remembers the calibration used for grouping", {
   path = file.path(withr::local_tempdir(), "cal.rds")
   shiny::testServer(appServer(path), {
     session$setInputs(
-      source = "text", type = "temperature", level = "0.05", sigma = 4e-5,
+      source = "text", type = "temperature", level = "0.05", sigma = 4,
       scale = "rank", calMethod = "manual", calIntercept = 1.5438,
       calSlope = -0.00037016, calName = "ESR1997", text = "80, 81, 90"
     )

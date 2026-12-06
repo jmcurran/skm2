@@ -99,6 +99,57 @@ splits more readily and so tends to give more groups.
 sapply(c(0.1, 0.05, 0.01), function(a) skm2(case$ri, alpha = a)$nGroups)
 ```
 
+## How sensitive is the grouping to sigma?
+
+The measurement standard deviation $\sigma$ is rarely known exactly, so it is
+worth asking how much the grouping depends on it. `skm2Sensitivity()`
+answers this for every $\sigma$ at once. It relies on one fact: where each
+group is split does not depend on $\sigma$, because the split is always made
+where $B_0$ is largest. So the full tree, with every group split down to single
+fragments, is the same for every $\sigma$, and $\sigma$ only decides which
+splits are accepted. A group of $k$ fragments is split when $\sigma$ is below
+
+$$\sigma_{crit} = \sqrt{\frac{\pi B_0}{2(\pi - 2)\lambda^*(\alpha; k)}},$$
+
+provided every group above it was split too. The number of groups is
+therefore a step function of $\sigma$ that falls as $\sigma$ grows.
+
+```{r}
+sens = skm2Sensitivity(case$ri, alpha = c(0.1, 0.05, 0.01))
+```
+
+`print(sens)` lists every interval of $\sigma$ and the number of groups. Here
+are the intervals between 2 and 10 $\times 10^{-5}$ at $\alpha = 0.05$:
+
+```{r}
+st = sens$steps
+st[st$alpha == 0.05 & st$sigmaUpper > 2e-5 & st$sigmaLower < 10e-5, ]
+```
+
+The plot shows the number of groups against $\sigma$, one line for each
+level, with the default $\sigma = 4 \times 10^{-5}$ marked. A log scale
+spreads out the small values of $\sigma$.
+
+```{r}
+plot(sens, logX = TRUE)
+```
+
+For these data, 15 groups are found at $\alpha = 0.05$ for any $\sigma$ from
+about 3.9 to 6.3 $\times 10^{-5}$, so the result does not depend on the exact
+value in that range. Below 3.9 the number of groups rises steadily.
+
+`skm2GroupsAt()` gives the groups at any $\sigma$ without regrouping. They are
+always the same as those from `skm2()`:
+
+```{r}
+g = skm2GroupsAt(sens, 3e-5, alpha = 0.05)
+identical(g, skm2(case$ri, sigma = 3e-5, alpha = 0.05)$groups)
+max(g)
+```
+
+In the app, the **Sensitivity** tab shows the same plot and table for the
+samples chosen. Clicking the plot sets $\sigma$, and the grouping follows.
+
 ## Critical values
 
 By default `skm2()` uses `critTable`, which was simulated with 1,000,000

@@ -25,10 +25,16 @@
 #'   group temperatures, saved or loaded is filled in when the app starts;
 #' * choose the confidence level for each split (0.90, 0.95 or 0.99, that
 #'   is \eqn{\alpha} = 0.1, 0.05 or 0.01) and the measurement standard
-#'   deviation;
+#'   deviation, in units of \eqn{10^{-5}};
 #' * view the data in increasing order and, after clicking **Group**, the
 #'   splitting tree, with each fragment shown as a node labelled by its
-#'   sorted position and coloured by group.
+#'   sorted position and coloured by group. Once the data have been
+#'   grouped, changing the level or the standard deviation regroups them
+#'   straight away;
+#' * on the **Sensitivity** tab, see how the number of groups depends on
+#'   the standard deviation (see [skm2Sensitivity()]), at the chosen level
+#'   or at all three, with the intervals over which it is constant. Click
+#'   the plot to set the standard deviation.
 #'
 #' The app needs the \pkg{shiny} package, and \pkg{readxl} to read `.xlsx`
 #' files.
@@ -90,8 +96,9 @@ appUi = function() {
           selected = "0.05", inline = TRUE
         ),
         shiny::numericInput(
-          "sigma", "Measurement standard deviation (RI)",
-          value = 4e-5, min = 0, step = 1e-5
+          "sigma",
+          "Measurement standard deviation (RI, \u00d7 10\u207b\u2075)",
+          value = 4, min = 0, step = 0.1
         ),
         shiny::radioButtons(
           "scale", "Horizontal scale of the tree",
@@ -111,12 +118,41 @@ appUi = function() {
           ),
           shiny::column(
             8,
-            shiny::h4("Grouping"),
-            shiny::uiOutput("treeUi")
+            shiny::tabsetPanel(
+              id = "tabs",
+              shiny::tabPanel(
+                "Grouping",
+                shiny::uiOutput("treeUi")
+              ),
+              shiny::tabPanel("Sensitivity", sensitivityPanel())
+            )
           )
         )
       )
     )
+  )
+}
+
+#' Sensitivity tab
+#'
+#' @return A Shiny tag list.
+#'
+#' @noRd
+sensitivityPanel = function() {
+  shiny::tagList(
+    shiny::p(
+      "How the number of groups depends on the measurement standard",
+      "deviation, for the samples chosen. Click the plot to set the",
+      "standard deviation; the grouping follows it."
+    ),
+    shiny::checkboxInput("sensAll", "Show all three levels", FALSE),
+    shiny::checkboxInput("sensLog", "Log scale for the standard deviation",
+      TRUE
+    ),
+    shiny::plotOutput("sensPlot", height = 400, click = "sensClick"),
+    shiny::strong(shiny::textOutput("sensSummary")),
+    shiny::br(),
+    shiny::div(class = "data-table", shiny::tableOutput("sensTable"))
   )
 }
 
@@ -514,20 +550,33 @@ appServer = function(calPath = skm2CalibrationPath()) {
       applyCalibration(x, cal)
     })
 
+    ## The sigma input is in units of 1e-5; NA if it is not positive
     settings = shiny::reactive({
-      list(alpha = as.numeric(input$level), sigma = input$sigma)
+      sigma = input$sigma * 1e-5
+      if (length(sigma) != 1L || is.na(sigma) || sigma <= 0) {
+        sigma = NA_real_
+      }
+      list(alpha = as.numeric(input$level), sigma = sigma)
     })
 
-    result = shiny::reactiveVal(NULL)
+    ## Show messages, such as "Simulating critical value", as notifications
+    notifying = function(expr) {
+      withCallingHandlers(expr, message = function(m) {
+        shiny::showNotification(conditionMessage(m))
+        invokeRestart("muffleMessage")
+      })
+    }
+
+    ## The data as they were when Group was last clicked
+    grouped = shiny::reactiveVal(NULL)
 
     shiny::observeEvent(input$group, {
       x = ri()
-      s = settings()
       if (is.character(x)) {
         shiny::showNotification(x, type = "error")
         return()
       }
-      if (is.na(s$sigma) || s$sigma <= 0) {
+      if (is.na(settings()$sigma)) {
         shiny::showNotification(
           "The standard deviation must be positive.", type = "error"
         )
@@ -536,35 +585,84 @@ appServer = function(calPath = skm2CalibrationPath()) {
       if (identical(input$type, "temperature")) {
         rememberCalibration(calibration(), trimws(input$calName))
       }
-      res = shiny::withProgress(message = "Grouping", {
-        withCallingHandlers(
-          skm2(x, sigma = s$sigma, alpha = s$alpha,
-               table = skm2Table(ask = FALSE)),
-          message = function(m) {
-            shiny::showNotification(conditionMessage(m))
-            invokeRestart("muffleMessage")
-          }
-        )
-      })
-      result(res)
+      grouped(x)
     })
 
-    ## The grouping is only shown while it matches the current data and
-    ## settings.
+    ## The grouping is shown while the data are those grouped; it follows
+    ## the level and standard deviation.
     current = shiny::reactive({
-      res = result()
       x = ri()
       s = settings()
-      if (is.null(res) || is.character(x)) {
+      if (is.null(grouped()) || is.character(x) ||
+        !identical(grouped(), x) || is.na(s$sigma)) {
         return(NULL)
       }
-      same = identical(res$x, x) && isTRUE(res$alpha == s$alpha) &&
-        isTRUE(res$sigma == s$sigma)
-      if (!same) {
-        return(NULL)
-      }
-      res
+      shiny::withProgress(message = "Grouping", {
+        notifying(skm2(x,
+          sigma = s$sigma, alpha = s$alpha, table = skm2Table(ask = FALSE)
+        ))
+      })
     })
+
+    ## Sensitivity to sigma ---------------------------------------------------
+    sensitivity = shiny::reactive({
+      x = ri()
+      if (is.character(x)) {
+        return(x)
+      }
+      if (length(x) == 0L) {
+        return("There are no measurements.")
+      }
+      alpha = settings()$alpha
+      if (isTRUE(input$sensAll)) {
+        alpha = unique(c(alpha, 0.1, 0.05, 0.01))
+      }
+      shiny::withProgress(message = "Finding the sensitivity", {
+        notifying(skm2Sensitivity(x,
+          alpha = alpha, table = skm2Table(ask = FALSE)
+        ))
+      })
+    })
+
+    output$sensPlot = shiny::renderPlot({
+      sens = sensitivity()
+      shiny::validate(shiny::need(!is.character(sens), sens))
+      sigma = settings()$sigma
+      if (is.na(sigma)) {
+        sigma = NULL
+      }
+      par(mar = c(4.1, 4.1, 1, 1))
+      plot(sens, sigma = sigma, logX = isTRUE(input$sensLog))
+    })
+
+    shiny::observeEvent(input$sensClick, {
+      s = input$sensClick$x
+      if (is.numeric(s) && s > 0) {
+        shiny::updateNumericInput(session, "sigma", value = signif(s, 3))
+      }
+    })
+
+    output$sensSummary = shiny::renderText({
+      sens = sensitivity()
+      sigma = settings()$sigma
+      if (is.character(sens) || is.na(sigma)) {
+        return("")
+      }
+      sensitivitySummary(sens, sigma, settings()$alpha)
+    })
+
+    output$sensTable = shiny::renderTable(
+      {
+        sens = sensitivity()
+        shiny::req(!is.character(sens))
+        tab = sensitivityTable(sens, settings()$alpha)
+        names(tab) = c(
+          "\u03c3 from (\u00d7 10\u207b\u2075)", "to", "Groups"
+        )
+        tab
+      },
+      align = "r"
+    )
 
     output$status = shiny::renderText({
       x = ri()
@@ -587,8 +685,10 @@ appServer = function(calPath = skm2CalibrationPath()) {
       res = current()
       if (is.null(res)) {
         msg = "Click Group to group the measurements."
-        if (!is.null(result())) {
-          msg = "The data or settings have changed. Click Group to regroup."
+        if (is.na(settings()$sigma)) {
+          msg = "The standard deviation must be positive."
+        } else if (!is.null(grouped())) {
+          msg = "The data have changed. Click Group to regroup."
         }
         return(shiny::p(msg))
       }
@@ -665,6 +765,38 @@ dataTable = function(x, type, ri, res, rows = NULL, samples = NULL) {
     )
   }
   tab
+}
+
+#' One-line summary of the sensitivity at a given sigma
+#'
+#' @param sens An `skm2Sensitivity` object.
+#' @param sigma The standard deviation in use.
+#' @param alpha The level in use; one of `sens$alpha`.
+#'
+#' @return A sentence such as "15 groups for sigma between 3.2 and 4.1
+#'   x 10^-5" (with Unicode symbols).
+#'
+#' @noRd
+sensitivitySummary = function(sens, sigma, alpha) {
+  alpha = chooseAlpha(sens, alpha)
+  st = sens$steps[sens$steps$alpha == alpha, ]
+  i = findInterval(sigma, st$sigmaLower)
+  n = st$nGroups[i]
+  unit = " \u00d7 10\u207b\u2075"
+  lower = formatSigma(st$sigmaLower[i], 2)
+  upper = formatSigma(st$sigmaUpper[i], 2)
+  range = if (nrow(st) == 1L) {
+    "for every \u03c3"
+  } else if (i == 1L) {
+    paste0("for \u03c3 below ", upper, unit)
+  } else if (i == nrow(st)) {
+    paste0("for \u03c3 of ", lower, unit, " or more")
+  } else {
+    paste0("for \u03c3 between ", lower, " and ", upper, unit)
+  }
+  sprintf("%d group%s %s (level %s)", n, pluralS(n), range,
+    format(1 - alpha, nsmall = 2)
+  )
 }
 
 #' Sample chosen when a file with several samples is loaded

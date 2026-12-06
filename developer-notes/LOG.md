@@ -2,6 +2,23 @@
 
 Newest first. Earlier entries are summarised from the commit messages.
 
+## 2026-12-06 (branch `sigma-sensitivity`)
+
+- Created branch `sigma-sensitivity` from `master` (left unchanged while
+  CRAN reviews 1.0.0). Version 1.0.0.9000; NEWS development section.
+- Added `skm2Sensitivity()`, `skm2GroupsAt()` and print and plot methods,
+  with the internal `fullTree()`. Why: split points don't depend on sigma,
+  so one tree gives the number of groups for every sigma as a step function.
+- Moved the computation of lambda* into `lambdaFromB0()`, which `skm2()` now
+  calls (same expression, same results). This lets `sigmaThreshold()` put
+  the step boundaries exactly where `skm2()`'s test changes.
+- App: Sensitivity tab; sigma input in units of 1e-5, set by clicking the
+  plot; the grouping follows sigma and level after Group has been clicked
+  (previously any change cleared it).
+- Tests compare with `skm2()` over a grid and at every step boundary for
+  alpha 0.1, 0.05 and 0.01, on simulated data and `caseRI.csv`.
+- `devtools::check(cran = TRUE)`: 0 errors, 0 warnings, 0 notes.
+
 ## 2026-12-06
 
 - Created the public GitHub repo jmcurran/skm2 and pushed `master`.

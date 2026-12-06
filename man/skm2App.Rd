@@ -41,10 +41,16 @@ sessions (see \code{\link[=skm2CalibrationPath]{skm2CalibrationPath()}}). The la
 group temperatures, saved or loaded is filled in when the app starts;
 \item choose the confidence level for each split (0.90, 0.95 or 0.99, that
 is \eqn{\alpha} = 0.1, 0.05 or 0.01) and the measurement standard
-deviation;
+deviation, in units of \eqn{10^{-5}};
 \item view the data in increasing order and, after clicking \strong{Group}, the
 splitting tree, with each fragment shown as a node labelled by its
-sorted position and coloured by group.
+sorted position and coloured by group. Once the data have been
+grouped, changing the level or the standard deviation regroups them
+straight away;
+\item on the \strong{Sensitivity} tab, see how the number of groups depends on
+the standard deviation (see \code{\link[=skm2Sensitivity]{skm2Sensitivity()}}), at the chosen level
+or at all three, with the intervals over which it is constant. Click
+the plot to set the standard deviation.
 }
 
 The app needs the \pkg{shiny} package, and \pkg{readxl} to read \code{.xlsx}

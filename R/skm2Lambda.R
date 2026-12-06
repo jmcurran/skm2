@@ -36,5 +36,21 @@ skm2B0 = function(xs) {
 #' @noRd
 skm2Lambda = function(xs, sigma = 4e-5) {
   b = skm2B0(xs)
-  list(lambda = pi * b$b0 / (2 * (pi - 2) * sigma^2), split = b$split)
+  list(lambda = lambdaFromB0(b$b0, sigma), split = b$split)
+}
+
+#' lambda* from the between-group sum of squares
+#'
+#' The one place where lambda* is computed, so that `skm2()` and
+#' `skm2Sensitivity()` round it identically and agree exactly at the
+#' boundaries between steps.
+#'
+#' @param b0 Between-group sum of squares.
+#' @param sigma The measurement standard deviation.
+#'
+#' @return lambda* = pi B0 / (2 (pi - 2) sigma^2); vectorised.
+#'
+#' @noRd
+lambdaFromB0 = function(b0, sigma) {
+  pi * b0 / (2 * (pi - 2) * sigma^2)
 }
