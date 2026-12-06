@@ -1,7 +1,7 @@
 Package: skm2
 Type: Package
 Title: Divisive Grouping of Glass Refractive Indices (SKM2)
-Version: 0.1.0
+Version: 1.0.0
 Authors@R: person("James", "Curran", email = "j.curran@auckland.ac.nz",
                   role = c("aut", "cre"))
 Description: Implements the Scott-Knott Modification 2 (SKM2) divisive
