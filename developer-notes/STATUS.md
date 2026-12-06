@@ -2,8 +2,8 @@
 
 Last updated: 2026-12-06
 
-**Version 1.0.0 submitted to CRAN on 2026-12-06; awaiting the
-confirmation email click and then CRAN's review.**
+**Version 1.0.0 submitted to CRAN on 2026-12-06 and confirmed by email;
+awaiting CRAN's review.**
 
 ## Where things stand
 
