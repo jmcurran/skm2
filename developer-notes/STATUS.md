@@ -32,8 +32,9 @@ confirmation email click and then CRAN's review.**
    (`usethis::use_github_action("check-standard")`).
 3. Submitted 1.0.0 on 2026-12-06 (`CRAN-SUBMISSION` records the commit).
    James must click the link in CRAN's confirmation email. If CRAN asks for
-   changes, fix them, bump to 1.0.1 only if already accepted (otherwise
-   resubmit 1.0.0 and say what changed at the top of `cran-comments.md`).
+   changes, fix them, say what changed under a "Resubmission" heading at
+   the top of `cran-comments.md`, and follow the reviewer's lead on whether
+   the version needs to go up.
    Once accepted: `usethis::use_github_release()` to tag it, then bump the
    development version to 1.0.0.9000 and add a `# skm2 (development
    version)` heading to `NEWS.md`.
